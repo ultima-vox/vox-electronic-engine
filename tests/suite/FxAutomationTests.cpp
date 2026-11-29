@@ -9,6 +9,7 @@
 #include "Processor.h"
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <fstream>
 #include <map>
 #include <string>
@@ -58,7 +59,14 @@ int main(int argc, char** argv) {
     const auto contract = readContract(argv[1]);
     check(contract.size() == 19, "contract declares the frozen 19 host parameters");
 
-    FxProcessor processor;
+    // Heap-resident fixture: sizeof(FxProcessor) is 778824 bytes (~761 KB;
+    // noise tables + voice banks). The MSVC default stack reserve is 1 MB
+    // and this suite holds more than one processor alive at a time, so a
+    // by-value local overflows the stack (SEGFAULT, buffered stdout lost).
+    // Declaration position - and therefore destruction order - is
+    // unchanged. TL 7259810384.
+    auto processorOwner = std::make_unique<FxProcessor>();
+    auto& processor = *processorOwner;
     const auto& parameters = processor.getParameters();
     check(parameters.size() == contract.size(), "running plugin exposes exactly the contract parameters");
 

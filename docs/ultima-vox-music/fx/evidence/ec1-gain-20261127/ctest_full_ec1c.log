@@ -1,0 +1,168 @@
+Test project /home/user/vox-electronic-engine/build-linux
+      Start  1: vox_preset_tests
+ 1/80 Test  #1: vox_preset_tests .........................   Passed    0.00 sec
+      Start  2: suite_identity_tests
+ 2/80 Test  #2: suite_identity_tests .....................   Passed    0.00 sec
+      Start  3: suite_identity_doc
+ 3/80 Test  #3: suite_identity_doc .......................   Passed    0.01 sec
+      Start  4: suite_provenance
+ 4/80 Test  #4: suite_provenance .........................   Passed    0.01 sec
+      Start  5: suite_effects_tests
+ 5/80 Test  #5: suite_effects_tests ......................   Passed    0.01 sec
+      Start  6: suite_effects_tail_policy_tests
+ 6/80 Test  #6: suite_effects_tail_policy_tests ..........   Passed    0.10 sec
+      Start  7: suite_allocation_probe_tests
+ 7/80 Test  #7: suite_allocation_probe_tests .............   Passed    0.10 sec
+      Start  8: suite_primitives_tests
+ 8/80 Test  #8: suite_primitives_tests ...................   Passed    0.12 sec
+      Start  9: suite_effects_golden_tests
+ 9/80 Test  #9: suite_effects_golden_tests ...............   Passed    1.55 sec
+      Start 10: suite_drums_legacy_golden_tests
+10/80 Test #10: suite_drums_legacy_golden_tests ..........   Passed    7.13 sec
+      Start 11: suite_drums_product_tests
+11/80 Test #11: suite_drums_product_tests ................   Passed   16.53 sec
+      Start 12: suite_drums_sample_tests
+12/80 Test #12: suite_drums_sample_tests .................   Passed    4.45 sec
+      Start 13: suite_drums_kit_engine_tests
+13/80 Test #13: suite_drums_kit_engine_tests .............   Passed    7.01 sec
+      Start 14: suite_drums_kit_parity_tests
+14/80 Test #14: suite_drums_kit_parity_tests .............   Passed   23.46 sec
+      Start 15: suite_drums_parity_tests
+15/80 Test #15: suite_drums_parity_tests .................   Passed   35.14 sec
+      Start 16: suite_boundaries
+16/80 Test #16: suite_boundaries .........................   Passed    0.22 sec
+      Start 17: suite_shell_tests_syn
+17/80 Test #17: suite_shell_tests_syn ....................   Passed    1.47 sec
+      Start 18: suite_shell_tests_drm
+18/80 Test #18: suite_shell_tests_drm ....................   Passed   26.32 sec
+      Start 19: suite_shell_tests_fx
+19/80 Test #19: suite_shell_tests_fx .....................   Passed    1.47 sec
+      Start 20: suite_vst3_host_tests
+20/80 Test #20: suite_vst3_host_tests ....................   Passed    0.14 sec
+      Start 21: suite_moduleinfo
+21/80 Test #21: suite_moduleinfo .........................   Passed    0.01 sec
+      Start 22: suite_verify_juce_strict-pinned
+22/80 Test #22: suite_verify_juce_strict-pinned ..........   Passed    0.01 sec
+      Start 23: suite_verify_juce_strict-wrong-commit
+23/80 Test #23: suite_verify_juce_strict-wrong-commit ....   Passed    0.02 sec
+      Start 24: suite_verify_juce_strict-no-metadata
+24/80 Test #24: suite_verify_juce_strict-no-metadata .....   Passed    0.01 sec
+      Start 25: suite_verify_juce_relaxed-no-metadata
+25/80 Test #25: suite_verify_juce_relaxed-no-metadata ....   Passed    0.01 sec
+      Start 26: suite_verify_juce_relaxed-wrong-commit
+26/80 Test #26: suite_verify_juce_relaxed-wrong-commit ...   Passed    0.02 sec
+      Start 27: suite_fx_noise_riser_tests
+27/80 Test #27: suite_fx_noise_riser_tests ...............   Passed    2.45 sec
+      Start 28: suite_fx_automation_tests
+28/80 Test #28: suite_fx_automation_tests ................   Passed    0.02 sec
+      Start 29: suite_fx_processor_tests
+29/80 Test #29: suite_fx_processor_tests .................   Passed    3.49 sec
+      Start 30: suite_fx_timeline_tests
+30/80 Test #30: suite_fx_timeline_tests ..................   Passed    0.21 sec
+      Start 31: suite_fx_bar_event_tests
+31/80 Test #31: suite_fx_bar_event_tests .................   Passed    0.94 sec
+      Start 32: suite_fx_layer_tests
+32/80 Test #32: suite_fx_layer_tests .....................   Passed    0.01 sec
+      Start 33: suite_fx_program_bridge_tests
+33/80 Test #33: suite_fx_program_bridge_tests ............   Passed    0.04 sec
+      Start 34: suite_fx_downlifter_tests
+34/80 Test #34: suite_fx_downlifter_tests ................   Passed    0.13 sec
+      Start 35: suite_fx_shepard_tests
+35/80 Test #35: suite_fx_shepard_tests ...................   Passed    0.20 sec
+      Start 36: suite_fx_impact_tests
+36/80 Test #36: suite_fx_impact_tests ....................   Passed    0.28 sec
+      Start 37: suite_fx_whoosh_tests
+37/80 Test #37: suite_fx_whoosh_tests ....................   Passed    0.15 sec
+      Start 38: suite_fx_laser_tests
+38/80 Test #38: suite_fx_laser_tests .....................   Passed    0.07 sec
+      Start 39: suite_fx_squelch_tests
+39/80 Test #39: suite_fx_squelch_tests ...................   Passed    0.47 sec
+      Start 40: suite_fx_metallic_tests
+40/80 Test #40: suite_fx_metallic_tests ..................   Passed    0.94 sec
+      Start 41: suite_fx_texture_tests
+41/80 Test #41: suite_fx_texture_tests ...................   Passed    0.31 sec
+      Start 42: suite_fx_formant_tests
+42/80 Test #42: suite_fx_formant_tests ...................   Passed    0.69 sec
+      Start 43: suite_fx_effect_tail_tests
+43/80 Test #43: suite_fx_effect_tail_tests ...............   Passed    2.23 sec
+      Start 44: suite_fx_nonlinear_alias_tests
+44/80 Test #44: suite_fx_nonlinear_alias_tests ...........   Passed    0.38 sec
+      Start 45: suite_fx_family_differentiation_tests
+45/80 Test #45: suite_fx_family_differentiation_tests ....   Passed    1.43 sec
+      Start 46: suite_fx_program_codec_tests
+46/80 Test #46: suite_fx_program_codec_tests .............   Passed    0.02 sec
+      Start 47: suite_fx_playback_mode_tests
+47/80 Test #47: suite_fx_playback_mode_tests .............   Passed    0.07 sec
+      Start 48: suite_fx_curve_trajectory_tests
+48/80 Test #48: suite_fx_curve_trajectory_tests ..........   Passed    0.05 sec
+      Start 49: suite_fx_program_store_tests
+49/80 Test #49: suite_fx_program_store_tests .............   Passed    0.38 sec
+      Start 50: suite_fx_callback_benchmark
+50/80 Test #50: suite_fx_callback_benchmark ..............   Passed    2.23 sec
+      Start 51: suite_fx_modulation_tests
+51/80 Test #51: suite_fx_modulation_tests ................   Passed    0.00 sec
+      Start 52: suite_fx_glitch_tests
+52/80 Test #52: suite_fx_glitch_tests ....................   Passed    0.09 sec
+      Start 53: suite_fx_granular_tests
+53/80 Test #53: suite_fx_granular_tests ..................   Passed    0.47 sec
+      Start 54: suite_fx_generator_tests
+54/80 Test #54: suite_fx_generator_tests .................   Passed    0.24 sec
+      Start 55: suite_fx_pattern_tests
+55/80 Test #55: suite_fx_pattern_tests ...................   Passed    0.00 sec
+      Start 56: suite_fx_offline_render_tests
+56/80 Test #56: suite_fx_offline_render_tests ............   Passed    0.20 sec
+      Start 57: suite_fx_effects_tests
+57/80 Test #57: suite_fx_effects_tests ...................   Passed    0.44 sec
+      Start 58: suite_fx_effects_benchmark
+58/80 Test #58: suite_fx_effects_benchmark ...............   Passed    3.23 sec
+      Start 59: suite_fx_pattern_codec_tests
+59/80 Test #59: suite_fx_pattern_codec_tests .............   Passed    0.00 sec
+      Start 60: suite_fx_pattern_playback_tests
+60/80 Test #60: suite_fx_pattern_playback_tests ..........   Passed    0.01 sec
+      Start 61: suite_fx_pattern_grid_tests
+61/80 Test #61: suite_fx_pattern_grid_tests ..............   Passed    0.01 sec
+      Start 62: suite_fx_pattern_swing_tests
+62/80 Test #62: suite_fx_pattern_swing_tests .............   Passed    0.00 sec
+      Start 63: suite_fx_macro_routing_tests
+63/80 Test #63: suite_fx_macro_routing_tests .............   Passed    0.00 sec
+      Start 64: suite_fx_generator_state_tests
+64/80 Test #64: suite_fx_generator_state_tests ...........   Passed    0.00 sec
+      Start 65: suite_fx_file_export_tests
+65/80 Test #65: suite_fx_file_export_tests ...............   Passed    0.03 sec
+      Start 66: suite_fx_sample_store_tests
+66/80 Test #66: suite_fx_sample_store_tests ..............   Passed    0.08 sec
+      Start 67: suite_fx_sample_decode_tests
+67/80 Test #67: suite_fx_sample_decode_tests .............   Passed    0.00 sec
+      Start 68: suite_fx_sample_granular_tests
+68/80 Test #68: suite_fx_sample_granular_tests ...........   Passed    0.16 sec
+      Start 69: suite_fx_sample_reference_tests
+69/80 Test #69: suite_fx_sample_reference_tests ..........   Passed    0.00 sec
+      Start 70: suite_fx_sample_controller_tests
+70/80 Test #70: suite_fx_sample_controller_tests .........   Passed    0.58 sec
+      Start 71: suite_fx_transport_tests
+71/80 Test #71: suite_fx_transport_tests .................   Passed    0.00 sec
+      Start 72: suite_fx_gain_staging_tests
+72/80 Test #72: suite_fx_gain_staging_tests ..............   Passed   46.51 sec
+      Start 73: suite_fx_ui_workspace_keyboard_tests
+73/80 Test #73: suite_fx_ui_workspace_keyboard_tests .....   Passed    0.07 sec
+      Start 74: suite_fx_pattern_benchmark
+74/80 Test #74: suite_fx_pattern_benchmark ...............   Passed    1.29 sec
+      Start 75: suite_fx_factory_candidates_tests
+75/80 Test #75: suite_fx_factory_candidates_tests ........   Passed   52.79 sec
+      Start 76: suite_fx_source_sound_tests
+76/80 Test #76: suite_fx_source_sound_tests ..............   Passed    0.13 sec
+      Start 77: suite_fx_portable_preset_tests
+77/80 Test #77: suite_fx_portable_preset_tests ...........   Passed    0.05 sec
+      Start 78: suite_fx_sound_graph_tests
+78/80 Test #78: suite_fx_sound_graph_tests ...............   Passed    0.69 sec
+      Start 79: suite_fx_preset_library_tests
+79/80 Test #79: suite_fx_preset_library_tests ............   Passed    0.01 sec
+      Start 80: suite_fx_runtime_stress_tests
+80/80 Test #80: suite_fx_runtime_stress_tests ............   Passed    4.65 sec
+
+100% tests passed out of 80
+
+Label Time Summary:
+suite    = 254.27 sec*proc (80 tests)
+
+Total Test time (real) = 254.29 sec

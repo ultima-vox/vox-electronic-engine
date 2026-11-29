@@ -12,6 +12,7 @@
 #include "FxEditor.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <cstdio>
+#include <memory>
 #include <string>
 
 namespace {
@@ -51,7 +52,10 @@ int main (int argc, char** argv)
         : juce::File::getCurrentWorkingDirectory().getChildFile ("ui-render");
     outDir.createDirectory();
 
-    vox::fx::FxProcessor processor;
+    // Heap-resident fixture: sizeof(FxProcessor) ~761 KB vs the 1 MB MSVC
+    // default stack reserve (TL 7259810384). Behavior unchanged.
+    auto processorOwner = std::make_unique<vox::fx::FxProcessor>();
+    auto& processor = *processorOwner;
     auto panel = std::make_unique<vox::fx::FxPanel> (processor);
     if (program)
     {

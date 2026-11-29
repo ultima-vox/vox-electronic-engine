@@ -7,6 +7,7 @@
 #include "Tokens.h"
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -14,7 +15,15 @@ namespace {
 int failures = 0;
 void check (bool condition, const char* message)
 {
-    if (!condition) { std::printf ("FAIL: %s\n", message); ++failures; }
+    if (!condition) { std::printf ("FAIL: %s\n", message); std::fflush (stdout); ++failures; }
+}
+// Flushed section marker: Windows test runners pipe stdout (fully buffered)
+// and a hard fault loses the buffer, so every section prints and flushes to
+// make fault localization possible (TL 7259810384).
+void section (const char* name)
+{
+    std::printf ("== %s\n", name);
+    std::fflush (stdout);
 }
 using W = vox::fx::FxPanel::Workspace;
 
@@ -32,7 +41,15 @@ juce::MouseEvent mouseEvent (juce::Component& target, float x, float y, bool dow
 void checkWorkspaceNonOverlap()
 {
     using namespace vox::fx;
-    FxProcessor processor;
+    section ("kWorkspaceNonOverlap");
+    // Heap-resident fixture: sizeof(FxProcessor) is 778824 bytes (~761 KB;
+    // noise tables + voice banks). The MSVC default stack reserve is 1 MB
+    // and this suite holds more than one processor alive at a time, so a
+    // by-value local overflows the stack (SEGFAULT, buffered stdout lost).
+    // Declaration position - and therefore destruction order - is
+    // unchanged. TL 7259810384.
+    auto processorOwner = std::make_unique<FxProcessor>();
+    auto& processor = *processorOwner;
     FxPanel panel (processor);
     panel.setSize (1040, 700);
     panel.setVisible (true);
@@ -85,7 +102,9 @@ void checkWorkspaceNonOverlap()
 void checkWorkspaceMatrix()
 {
     using namespace vox::fx;
-    FxProcessor processor;
+    section ("kWorkspaceMatrix");
+    auto processorOwner = std::make_unique<FxProcessor>(); // ~761 KB: heap, not the 1 MB MSVC stack
+    auto& processor = *processorOwner;
     FxPanel panel (processor);
     panel.setSize (1040, 700);
 
@@ -152,7 +171,14 @@ void checkWorkspaceMatrix()
     // Responsive chrome at the minimum width: tabs keep a full-width row
     // and the meter/clock/panic row never overlaps them.
     {
-        FxProcessor chromeProcessor;
+    // Heap-resident fixture: sizeof(FxProcessor) is 778824 bytes (~761 KB;
+        // noise tables + voice banks). The MSVC default stack reserve is 1 MB
+        // and this suite holds more than one processor alive at a time, so a
+        // by-value local overflows the stack (SEGFAULT, buffered stdout lost).
+        // Declaration position - and therefore destruction order - is
+        // unchanged. TL 7259810384.
+        auto chromeProcessorOwner = std::make_unique<FxProcessor>();
+        auto& chromeProcessor = *chromeProcessorOwner;
         FxPanel chrome (chromeProcessor);
         chrome.setSize (1040, 700);
         const auto tabs = chrome.workspaceTabs().getBounds();
@@ -226,6 +252,7 @@ void checkWorkspaceMatrix()
 // external-MIDI indication that never starts or releases notes here.
 void checkKeyboardInteraction()
 {
+    section ("kKeyboardInteraction");
     using namespace vox::ui;
     VoxKeyboard keyboard;
     keyboard.setBounds (0, 0, 1040, 118);
@@ -289,6 +316,7 @@ void checkKeyboardInteraction()
 // cursor clamping into view and accessible labelling.
 void checkKeyboardOwnershipAndVisual()
 {
+    section ("kKeyboardOwnershipAndVisual");
     using namespace vox::ui;
     VoxKeyboard keyboard;
     keyboard.setBounds (0, 0, 1040, 118);
@@ -356,7 +384,14 @@ void checkKeyboardOwnershipAndVisual()
     // the launched key.
     {
         using namespace vox::fx;
-        FxProcessor flashProcessor;
+    // Heap-resident fixture: sizeof(FxProcessor) is 778824 bytes (~761 KB;
+        // noise tables + voice banks). The MSVC default stack reserve is 1 MB
+        // and this suite holds more than one processor alive at a time, so a
+        // by-value local overflows the stack (SEGFAULT, buffered stdout lost).
+        // Declaration position - and therefore destruction order - is
+        // unchanged. TL 7259810384.
+        auto flashProcessorOwner = std::make_unique<FxProcessor>();
+        auto& flashProcessor = *flashProcessorOwner;
         FxPanel flashPanel (flashProcessor);
         flashPanel.setSize (1040, 700);
         auto& flashKeys = flashPanel.keyboard();
@@ -405,7 +440,9 @@ void checkKeyboardOwnershipAndVisual()
 void checkProcessorUiQueue()
 {
     using namespace vox::fx;
-    FxProcessor processor;
+    section ("kProcessorUiQueue");
+    auto processorOwner = std::make_unique<FxProcessor>(); // ~761 KB: heap, not the 1 MB MSVC stack
+    auto& processor = *processorOwner;
     processor.prepareToPlay (48000, 512);
     check (processor.setPlayback (PlayMode::gate, TriggerPolicy::overlap),
            "gate mode so UI note-off releases");
@@ -455,7 +492,9 @@ void checkProcessorUiQueue()
 void checkMidiOwnership()
 {
     using namespace vox::fx;
-    FxProcessor processor;
+    section ("kMidiOwnership");
+    auto processorOwner = std::make_unique<FxProcessor>(); // ~761 KB: heap, not the 1 MB MSVC stack
+    auto& processor = *processorOwner;
     processor.prepareToPlay (48000, 512);
     check (processor.setPlayback (PlayMode::gate, TriggerPolicy::overlap), "gate mode");
     juce::AudioBuffer<float> audio (2, 512);
@@ -502,7 +541,14 @@ void checkMidiOwnership()
     check (events() == 0, "global panic releases UI and host voices");
 
     // Indication mask: host ch16 counts as host; UI and audition do not.
-    FxProcessor maskHost;
+    // Heap-resident fixture: sizeof(FxProcessor) is 778824 bytes (~761 KB;
+    // noise tables + voice banks). The MSVC default stack reserve is 1 MB
+    // and this suite holds more than one processor alive at a time, so a
+    // by-value local overflows the stack (SEGFAULT, buffered stdout lost).
+    // Declaration position - and therefore destruction order - is
+    // unchanged. TL 7259810384.
+    auto maskHostOwner = std::make_unique<FxProcessor>();
+    auto& maskHost = *maskHostOwner;
     maskHost.prepareToPlay (48000, 512);
     check (maskHost.setPlayback (PlayMode::gate, TriggerPolicy::overlap), "gate mode for mask");
     juce::MidiBuffer in;
@@ -575,7 +621,9 @@ void checkMidiOwnership()
 void checkProcessorLifecycleBoundaries()
 {
     using namespace vox::fx;
-    FxProcessor processor;
+    section ("kProcessorLifecycleBoundaries");
+    auto processorOwner = std::make_unique<FxProcessor>(); // ~761 KB: heap, not the 1 MB MSVC stack
+    auto& processor = *processorOwner;
     processor.prepareToPlay (48000, 512);
     check (processor.setPlayback (PlayMode::gate, TriggerPolicy::overlap), "gate mode");
     juce::AudioBuffer<float> audio (2, 512);
