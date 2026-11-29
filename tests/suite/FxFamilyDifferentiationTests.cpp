@@ -173,6 +173,47 @@ int main() {
             check(highest < -20, "family keeps headroom at every note");
     }
 
+    // Calibrated staging: the per-family output trims must place every bare
+    // single-layer render (note 60, velocity 1) inside its musical window —
+    // loud enough to sit in a mix at unity, still bounded by the headroom
+    // checks above. Pre-calibration levels were -25..-37 dBFS peak.
+    for (int family = 0; family < families; ++family) {
+        const auto audio = render(static_cast<vox::fx::NoiseFamily>(family), 60, 1.0);
+        double peak = 0;
+        for (float v : audio) peak = std::max(peak, std::abs(static_cast<double>(v)));
+        const double peakDb = 20 * std::log10(peak + 1e-12);
+        std::printf("%-11s calibrated peak %6.2f dBFS\n", names[family], peakDb);
+        check(peakDb >= -22.0, "family is calibrated to a musical level");
+        check(peakDb <= -6.0, "family leaves single-voice headroom");
+    }
+
+    // Polyphony comparison: eight simultaneous bare full-gain voices must stay
+    // under the frozen -5 dBFS headroom floor (0.5623) with margin — the same
+    // bound the gain staging suite enforces on the frozen recipe inventory.
+    {
+        auto engine = std::make_unique<vox::fx::NoiseRiser>();
+        engine->prepare(48000.0);
+        vox::fx::NoiseProgram p;
+        p.mode = vox::fx::PlayMode::oneShot;
+        bool setup = true;
+        for (int i = 0; i < 8; ++i) {
+            p.layers[0].family = static_cast<vox::fx::NoiseFamily>(i % families);
+            p.layers[0].gain = 1.0f;
+            if (!engine->setProgram(p) || !engine->noteOn(1, 60 + i, 1.0f, 2.0)) { setup = false; break; }
+        }
+        if (!setup) check(false, "polyphony fixture set up");
+        else {
+            std::vector<float> left(96000), right(96000);
+            for (std::size_t at = 0; at < left.size(); at += 128)
+                engine->render(left.data() + at, right.data() + at, 128);
+            double peak = 0;
+            for (float v : left) peak = std::max(peak, std::abs(static_cast<double>(v)));
+            for (float v : right) peak = std::max(peak, std::abs(static_cast<double>(v)));
+            std::printf("poly8 mixed sum peak %6.2f dBFS\n", 20 * std::log10(peak + 1e-12));
+            check(peak <= 0.5623, "eight-voice sum keeps the frozen headroom floor");
+        }
+    }
+
     // Formant: the vowel morph moves the formants through the source, so the
     // peaks are only above the gaps at some moments. Test the strongest moment
     // for each edge formant inside 100 ms frames instead of averaging it away.
