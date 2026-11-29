@@ -55,6 +55,13 @@ public:
     bool eventMode() const noexcept { return eventMode_; }
     // Product accent override (defaults to the shared design token).
     void setAccent (juce::Colour colour) noexcept { accent_ = colour; }
+    // Injectable monotonic millisecond clock (TL 7262444442): production
+    // default (empty function) is the wrap-extended monotonic counter, so
+    // behaviour is unchanged. Tests inject fixed timestamps to make the
+    // clock-dependent event-flash rendering deterministic regardless of
+    // renderer/font warm-up. Wrap-safe: see nowMs().
+    using Clock = std::function<juce::int64 ()>;
+    void setClock (Clock c) noexcept { clock_ = std::move (c); }
 
     // Release every note this control holds (focus loss, editor close,
     // panic). Fires onNoteOff per held note, then onAllNotesOff.
@@ -89,10 +96,19 @@ private:
     bool isBlack (int note) const noexcept;
     bool external (int note) const noexcept;
     bool held (int note) const noexcept;
+    // Monotonic milliseconds: the injected clock when set, otherwise the
+    // wrap-extended juce::Time::getMillisecondCounter() (uint32 wraps every
+    // ~49.7 days; extending into int64 keeps pulseUntil_ comparisons valid
+    // across a wrap). All pulse/timer/paint reads go through this.
+    juce::int64 nowMs() noexcept;
 
     std::array<bool, 128> held_{};
     std::array<std::uint64_t, 2> external_{};
     std::array<juce::int64, 128> pulseUntil_{};
+    Clock clock_;
+    juce::int64 wrapBase_ = 0;
+    juce::uint32 lastRawMs_ = 0;
+    bool pulsesSeenActive_ = false; // expiry transition must repaint the cleared state
     int velocity_ = 100;
     int baseOctave_ = 3;       // C3 at the left edge by default
     int visibleOctaves_ = 3;

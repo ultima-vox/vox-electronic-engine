@@ -76,10 +76,20 @@ void VoxKeyboard::setExternalNotes (std::array<std::uint64_t, 2> noteMask)
     external_ = noteMask;
 }
 
+juce::int64 VoxKeyboard::nowMs() noexcept
+{
+    if (clock_) return clock_();
+    const auto raw = juce::Time::getMillisecondCounter();
+    if (raw < lastRawMs_) wrapBase_ += juce::int64 { 1 } << 32;
+    lastRawMs_ = raw;
+    return wrapBase_ + raw;
+}
+
 void VoxKeyboard::pulseNote (int note)
 {
     if (note < lowNote || note > highNote) return;
-    pulseUntil_[static_cast<std::size_t> (note)] = juce::Time::getMillisecondCounter() + pulseMs;
+    pulseUntil_[static_cast<std::size_t> (note)] = nowMs() + pulseMs;
+    pulsesSeenActive_ = true;
     repaintKey (note);
     startTimer (30);
 }
@@ -87,7 +97,7 @@ void VoxKeyboard::pulseNote (int note)
 bool VoxKeyboard::pulseActive (int note) const noexcept
 {
     if (note < lowNote || note > highNote) return false;
-    return pulseUntil_[static_cast<std::size_t> (note)] > juce::Time::getMillisecondCounter();
+    return pulseUntil_[static_cast<std::size_t> (note)] > const_cast<VoxKeyboard*> (this)->nowMs();
 }
 
 void VoxKeyboard::releaseAllNotes()
@@ -373,7 +383,7 @@ void VoxKeyboard::paint (juce::Graphics& g)
 
     // Piano keys: ALL whites first, then ALL blacks on top, so later white
     // keys never overpaint an earlier black key's overlap column.
-    const auto now = juce::Time::getMillisecondCounter();
+    const auto now = nowMs();
     const auto holdColour = accent_;
     // Reference piano faces (Gate-1 language): light gradient keys with an
     // inset bottom shadow, dark accidentals, mono labels.
@@ -437,7 +447,7 @@ void VoxKeyboard::paint (juce::Graphics& g)
 
 void VoxKeyboard::timerCallback()
 {
-    const auto now = juce::Time::getMillisecondCounter();
+    const auto now = nowMs();
     bool any = false;
     for (auto until : pulseUntil_)
         if (until > now) { any = true; break; }
@@ -452,6 +462,11 @@ void VoxKeyboard::timerCallback()
         repaint();
     }
     if (any) repaint();
+    // Pulse-expiry transition: the last tick while a pulse was visible must
+    // repaint the cleared resting state, otherwise the accent stays frozen
+    // on the key until some unrelated event repaints (TL 7262444442).
+    else if (pulsesSeenActive_) repaint();
+    pulsesSeenActive_ = any;
     if (!any && !cursorHeld_) stopTimer();
 }
 

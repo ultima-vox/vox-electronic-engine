@@ -365,17 +365,49 @@ void checkKeyboardOwnershipAndVisual()
     // One-shot event flash: a visible launch pulse, not a held gate visual
     // (the panel wires pulseNote to a successful event push).
     keyboard.setEventMode (true);
+    // Deterministic event flash (TL 7262444442): an injected fixed clock
+    // decouples the 180 ms pulse from cold font/render startup on Windows.
+    // Before/during/boundary/after are explicit; no real time participates.
+    juce::int64 flashNow = 0;
+    keyboard.setClock ([&] { return flashNow; });
+    check (!keyboard.pulseActive (40), "no event flash before the pulse");
     keyboard.pulseNote (40);
     check (keyboard.pulseActive (40), "one-shot press shows the event flash");
+    flashNow = 100; // mid-pulse; paint below must read the injected clock
+    check (keyboard.pulseActive (40), "pulse is still active mid-window");
     juce::Image pulseFrame (juce::Image::ARGB, 1040, 118, true);
     {
         juce::Graphics g (pulseFrame);
         keyboard.paint (g);
     }
     // E4 is the third white key (white index 2).
-    const auto pulsePixel = pulseFrame.getPixelAt (static_cast<int> (176.0 + whiteW * 2.5), 60);
+    const auto probeX = static_cast<int> (176.0 + whiteW * 2.5);
+    const auto pulsePixel = pulseFrame.getPixelAt (probeX, 60);
+    std::printf (
+        "flash probe: expected %08x actual %08x pulseAtPaint=%d flashNow=%lld probe=(%d,60)\n",
+        static_cast<unsigned> (tokens::colour::accent.getARGB()),
+        static_cast<unsigned> (pulsePixel.getARGB()),
+        keyboard.pulseActive (40) ? 1 : 0, static_cast<long long> (flashNow),
+        probeX);
+    std::fflush (stdout);
     check (pulsePixel == tokens::colour::accent,
            "event flash paints the accent highlight on the key");
+    flashNow = 180; // pulseUntil == 180: expiry is exact, not approximate
+    check (!keyboard.pulseActive (40), "pulse expires exactly at the 180 ms boundary");
+    juce::Image expiredFrame (juce::Image::ARGB, 1040, 118, true);
+    {
+        juce::Graphics g (expiredFrame);
+        keyboard.paint (g);
+    }
+    const auto expiredPixel = expiredFrame.getPixelAt (probeX, 60);
+    std::printf (
+        "flash expiry: expected resting ffe8e9ed actual %08x flashNow=%lld\n",
+        static_cast<unsigned> (expiredPixel.getARGB()),
+        static_cast<long long> (flashNow));
+    std::fflush (stdout);
+    check (expiredPixel == juce::Colour (0xffe8e9ed),
+           "expired pulse renders the resting key face");
+    keyboard.setClock ({});
     keyboard.mouseDown (mouseEvent (keyboard, whiteX (2), 100.f, true, false));
     keyboard.mouseUp (mouseEvent (keyboard, whiteX (2), 100.f, false, true));
     keyboard.setEventMode (false);
@@ -395,6 +427,8 @@ void checkKeyboardOwnershipAndVisual()
         FxPanel flashPanel (flashProcessor);
         flashPanel.setSize (1040, 700);
         auto& flashKeys = flashPanel.keyboard();
+        juce::int64 flashNow = 5000;
+        flashKeys.setClock ([&] { return flashNow; }); // deterministic pulse window
         const auto kw = flashKeys.getWidth();
         const auto flashWhiteW = static_cast<double> (kw - 176) / 21.0;
         flashKeys.mouseDown (mouseEvent (flashKeys,
