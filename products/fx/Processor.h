@@ -81,13 +81,15 @@ public:
     }
     void panic() noexcept { previewBus_.stop();panicPending_.store (true, std::memory_order_release); }
     // UI performance keyboard: bounded SPSC note queue (UI thread produces,
-    // audio thread consumes) plus a fail-closed release latch. UI voices use
-    // TriggerSource::ui on the engine's independent channel-0 ticket domain
-    // — never a host MIDI channel — and are never written back into the host
-    // MidiBuffer (no synthetic host MIDI echo). When the ring is full a
-    // note-off is coalesced into the release latch instead of being dropped,
-    // so a gate/continuous note can never be stranded by overflow; note-ons
-    // fail closed (counted). The path allocates nothing and takes no locks.
+    // audio thread consumes) plus a fail-closed source-wide cancel. UI voices
+    // use TriggerSource::ui on the engine's independent channel-0 ticket
+    // domain — never a host MIDI channel — and are never written back into
+    // the host MidiBuffer (no synthetic host MIDI echo). When the ring is
+    // full nothing is coalesced or reordered: the whole editor source is
+    // cancelled at the next block boundary (every queued event goes stale,
+    // all UI voices release gracefully, tickets reconcile), so neither a
+    // gate nor a continuous note can be stranded by overflow. The path
+    // allocates nothing and takes no locks.
     struct UiNoteEvent { std::uint8_t kind; // 1 = note on, 0 = note off
                          std::uint8_t note = 0, velocity = 0;
                          std::uint32_t generation = 0; };
@@ -98,11 +100,16 @@ public:
         event.generation=uiGeneration_.load(std::memory_order_acquire);
         const auto head=uiNoteHead_.load(std::memory_order_relaxed);
         if(head-uiNoteTail_.load(std::memory_order_acquire)>=uiNoteCapacity){
-            if(event.kind==0&&event.note<128){
-                auto& latch=event.note<64?uiReleaseLatchLow_:uiReleaseLatchHigh_;
-                latch.fetch_or(std::uint64_t{1}<<(event.note&63),std::memory_order_release);
-                return true;}
-            uiNoteDropped_.fetch_add(1,std::memory_order_relaxed);return false;}
+            // Fail closed (TL P0 7240805688): a full ring inverts ordering —
+            // a coalesced release would drain after concurrently appended
+            // note-ons, collapsing distinct releases into one latch. Instead
+            // the whole editor source is cancelled at the next block
+            // boundary: queued events go stale (epoch bumped at the cancel),
+            // every UI voice is gracefully released and the UI ticket domain
+            // is reconciled, so nothing can strand. Host MIDI is untouched.
+            uiCancelPending_.store(true,std::memory_order_release);
+            uiNoteDropped_.fetch_add(1,std::memory_order_relaxed);
+            return false;}
         uiNoteRing_[head&(uiNoteCapacity-1)]=event;
         uiNoteHead_.store(head+1,std::memory_order_release);return true;
     }
@@ -332,7 +339,6 @@ private:
     std::array<UiNoteEvent,uiNoteCapacity> uiNoteRing_{};
     std::atomic<std::uint32_t> uiNoteHead_{0},uiNoteTail_{0};
     std::atomic<unsigned> uiNoteDropped_{0};
-    std::atomic<std::uint64_t> uiReleaseLatchLow_{0},uiReleaseLatchHigh_{0};
     std::atomic<bool> uiCancelPending_{false};
     static_assert(std::atomic<std::uint32_t>::is_always_lock_free);
     std::atomic<std::uint32_t> uiGeneration_{0};

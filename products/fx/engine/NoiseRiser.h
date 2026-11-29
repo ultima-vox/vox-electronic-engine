@@ -17,6 +17,31 @@ namespace vox::fx {
 // on the audio thread from a separately prepared handoff. Each event snapshots
 // the layer settings at note-on; no pointer into UI or host state is retained.
 enum class NoiseFamily : std::uint8_t { riser, downlifter, shepard, impact, whoosh, laser, squelch, metallic, texture, formant, glitch, granular };
+
+// Calibrated per-family output staging (linear gains, measured against the
+// frozen 232-recipe review inventory at 48 kHz). Each family is trimmed so a
+// bare single-layer render (note 60, velocity 1) peaks in its musical window
+// while bare RMS keeps >= 3 dB below the -20 dBFS headroom gate across the
+// keyboard, preserving crest (dynamics) exactly: the trim is a constant gain.
+// Applied identically to the voice sample path and the grain path so both mix
+// routes share one calibration. The final master staging multiplies this.
+inline constexpr double familyOutputTrim(NoiseFamily family) noexcept {
+    switch (family) {
+        case NoiseFamily::riser:      return 0.7943; // -2.0 dB
+        case NoiseFamily::downlifter: return 0.6761; // -3.4 dB
+        case NoiseFamily::shepard:    return 0.7079; // -3.0 dB
+        case NoiseFamily::impact:     return 0.6460; // -3.8 dB: dense same-family stacks keep headroom
+        case NoiseFamily::whoosh:     return 0.7079; // -3.0 dB
+        case NoiseFamily::laser:      return 0.7499; // -2.5 dB
+        case NoiseFamily::squelch:    return 1.0593; // +0.5 dB
+        case NoiseFamily::metallic:   return 1.8408; // +5.3 dB
+        case NoiseFamily::texture:    return 1.0000; //  0.0 dB
+        case NoiseFamily::formant:    return 1.9504; // +5.8 dB
+        case NoiseFamily::glitch:     return 0.9120; // -0.8 dB
+        case NoiseFamily::granular:   return 2.0893; // +6.4 dB
+    }
+    return 1.0;
+}
 enum class PlayMode : std::uint8_t { oneShot, gate, continuous, loop, sequence, transition };
 // Voice ownership domains. midi = host MIDI (any of the 16 channels, own
 // ticket FIFOs per channel/note); pattern = host-synced pattern notes;
@@ -354,11 +379,21 @@ public:
     // can reuse their slots. The sample store releases a reader token only.
     void discardPreview() noexcept { discardSource(TriggerSource::preview); }
     // Offline bounces must not leak live editor notes either.
-    void discardUiNotes() noexcept { discardSource(TriggerSource::ui); }
+    void discardUiNotes() noexcept { discardSource(TriggerSource::ui); reconcileUiTickets(); }
     // Editor cancel/panic: graceful release of every UI-owned voice only.
     void releaseUiNotes() noexcept {
         for(auto& v:voices_)if(v.active&&v.source==TriggerSource::ui)beginRelease(v);
         for(auto& v:retiring_)if(v.active&&v.source==TriggerSource::ui)beginRelease(v);
+        reconcileUiTickets();
+    }
+    // Consume every outstanding UI ticket after a boundary that terminates UI
+    // voices (cancel/panic release, offline discard). Otherwise a later
+    // same-pitch key-up pairs with the pre-boundary ticket and can strand a
+    // newer held voice (or release nothing). The next fresh note-on issues a
+    // new ticket, so pairing resumes in wire order; host MIDI tickets are
+    // untouched — the boundary is UI-scoped (TL P0 7240805688).
+    void reconcileUiTickets() noexcept {
+        for (auto& key : uiKeys_) key.released = key.issued;
     }
     void discardSource(TriggerSource wanted) noexcept {
         bool discarded=false;
@@ -438,8 +473,13 @@ public:
                 if(!retiring_[i].active&&sampleLeases_[leaseIndex].data())sampleStore_->release(sampleLeases_[leaseIndex]);
             }
             mixGrains(l, r);
-            left[i] = static_cast<float>(l * 0.055);
-            right[i] = static_cast<float>(r * 0.055);
+            // Master staging. 0.25 places the calibrated per-family trims
+            // (above) at their musical windows with headroom for polyphony:
+            // eight simultaneous bare full-gain voices sum near -6 dBFS worst
+            // case, and the loudest frozen review recipe stays under the
+            // -5 dBFS gate.
+            left[i] = static_cast<float>(l * 0.25);
+            right[i] = static_cast<float>(r * 0.25);
         }
     }
 private:
@@ -612,7 +652,7 @@ private:
                 hasFilteredGrains_ |= layer.filterGrains;
                 layer.grainGain = 0.35 * v.velocity * fadeIn * fadeOut * release * v.layerScale * layerGain *
                                   (1.0 + .18 * familyPrimary) * settings.gainCurve.evaluate(static_cast<float>(t)) *
-                                  globalAmplitude;
+                                  globalAmplitude * familyOutputTrim(settings.family);
                 layer.grainPan = std::clamp(static_cast<double>(settings.pan) + panOffset +
                                  2.0 * settings.panCurve.evaluate(static_cast<float>(t)) - 1.0 +
                                  2.0 * globalPan - 1.0, -1.0, 1.0);
@@ -927,7 +967,7 @@ private:
             }
             const double sample = layer.shape(source) * v.velocity * envelope * fadeIn * fadeOut * release *
                                   v.layerScale * layerGain * settings.gainCurve.evaluate(static_cast<float>(t)) *
-                                  globalAmplitude;
+                                  globalAmplitude * familyOutputTrim(settings.family);
             const double pan = std::clamp(static_cast<double>(settings.pan) + panOffset +
                                           2.0 * settings.panCurve.evaluate(static_cast<float>(t)) - 1.0 +
                                           2.0 * globalPan - 1.0 +

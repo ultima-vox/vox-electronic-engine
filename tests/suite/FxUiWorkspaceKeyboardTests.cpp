@@ -425,25 +425,27 @@ void checkProcessorUiQueue()
     run (40);
     check (processor.audioTelemetry().events == 0, "UI note-off retires the voice");
 
-    // Overflow: note-ons fail closed and are counted; a note-off at capacity
-    // is accepted through the release latch and must still reach its voice.
+    // Overflow fails closed across the whole editor source (TL P0
+    // 7240805688): both kinds are counted drops, a source-wide cancel is
+    // scheduled, and the next block releases every UI voice and reconciles
+    // the UI ticket domain — no coalescing, no reordering, no stranding.
     int accepted = 0;
     while (processor.pushUiNote ({1, static_cast<std::uint8_t> (100 + (accepted % 20)), 100}))
         if (++accepted > 512) break;
     check (accepted == 64 && processor.uiNoteDropped() >= 1,
            "note-on queue saturates at 64 with counted fail-closed drops");
-    const auto pressedNote = static_cast<std::uint8_t> (100 + ((accepted - 1) % 20));
-    check (processor.pushUiNote ({0, pressedNote, 0}),
-           "note-off is accepted via the release latch while the ring is full");
-    // Drain, then release every stacked ticket so nothing can be stranded.
+    check (!processor.pushUiNote ({0, 60, 0}),
+           "note-off at capacity also fails closed (source-wide cancel)");
     run (4);
-    for (int note = 100; note < 120; ++note)
-        check (processor.pushUiNote ({0, static_cast<std::uint8_t> (note), 0}),
-               "post-drain note-off accepted");
-    run (40);
     check (processor.audioTelemetry().events == 0,
-           "saturated queue cannot strand gate notes");
-    (void) pressedNote;
+           "overflow cancel releases every UI voice, nothing strands");
+    // Post-boundary the domain is clean: a fresh press pairs in wire order.
+    check (processor.pushUiNote ({1, 60, 100}), "fresh press accepted after cancel");
+    run (1);
+    check (processor.audioTelemetry().events >= 1, "fresh press sounds");
+    check (processor.pushUiNote ({0, 60, 0}), "fresh release accepted");
+    run (40);
+    check (processor.audioTelemetry().events == 0, "fresh release retires the voice");
 }
 
 // Source ownership matrix: UI voices share no ticket domain with any host
@@ -563,6 +565,98 @@ void checkMidiOwnership()
     }
     check (events() == 0, "repeated offline transitions leave no UI voice");
 }
+
+// Lifecycle boundaries (TL P0 7240805688): every boundary that terminates UI
+// voices must reconcile the UI ticket domain so the next same-pitch press
+// pairs in wire order; a release queued across an epoch boundary must never
+// strand the post-boundary voice of the same pitch; the offline round trip
+// must neither resurrect nor strand; and editor-scoped boundaries leave host
+// MIDI — channel 16 included — untouched.
+void checkProcessorLifecycleBoundaries()
+{
+    using namespace vox::fx;
+    FxProcessor processor;
+    processor.prepareToPlay (48000, 512);
+    check (processor.setPlayback (PlayMode::gate, TriggerPolicy::overlap), "gate mode");
+    juce::AudioBuffer<float> audio (2, 512);
+    juce::MidiBuffer midi;
+    const auto run = [&] (int blocks) {
+        for (int i = 0; i < blocks; ++i) { processor.processBlock (audio, midi); midi.clear(); }
+    };
+    const auto events = [&] { return processor.audioTelemetry().events; };
+
+    // Same-pitch saturation: one pitch stacked until the ring overflows. The
+    // fail-closed cancel releases the held voice; the next press of the SAME
+    // pitch must sound and retire in wire order (no ticket pairing debt).
+    check (processor.pushUiNote ({1, 60, 100}), "initial same-pitch press");
+    run (1);
+    check (events() >= 1, "held voice active");
+    int accepted = 0;
+    while (processor.pushUiNote ({1, 60, 100}))
+        if (++accepted > 512) break;
+    check (accepted == 64 && processor.uiNoteDropped() >= 1,
+           "same-pitch saturation fails closed");
+    run (4);
+    check (events() == 0, "cancel released the held same-pitch voice");
+    check (processor.pushUiNote ({1, 60, 100}), "fresh same-pitch press accepted");
+    run (1);
+    check (events() >= 1, "fresh same-pitch press sounds");
+    check (processor.pushUiNote ({0, 60, 0}), "fresh same-pitch release accepted");
+    run (40);
+    check (events() == 0, "fresh same-pitch release retires the voice");
+
+    // Release queued across an epoch boundary: the boundary consumes the
+    // ticket domain, so the release must neither strand nor resurrect the
+    // fresh post-boundary voice of the same pitch.
+    check (processor.pushUiNote ({1, 72, 100}), "press for the stale-release probe");
+    run (1);
+    check (events() >= 1, "probe voice active");
+    check (processor.pushUiNote ({0, 72, 0}), "release queued, not yet processed");
+    processor.setNonRealtime (true);
+    processor.setNonRealtime (false);
+    run (1);
+    check (events() == 0, "boundary released the held voice");
+    check (processor.pushUiNote ({1, 72, 100}), "fresh press after the boundary");
+    run (1);
+    check (events() >= 1, "fresh post-boundary voice active");
+    run (8);
+    check (events() >= 1, "pre-boundary release cannot strand the fresh voice");
+    check (processor.pushUiNote ({0, 72, 0}), "fresh release pairs with the fresh ticket");
+    run (40);
+    check (events() == 0, "fresh release retires the fresh voice");
+
+    // Offline round trip on the same pitch: discard at the boundary, then the
+    // next press of the same pitch sounds and retires normally.
+    check (processor.pushUiNote ({1, 60, 100}), "press before the offline round trip");
+    run (1);
+    check (events() >= 1, "voice active before offline");
+    processor.setNonRealtime (true);
+    processor.setNonRealtime (false);
+    run (2);
+    check (events() == 0, "offline round trip leaves no UI voice");
+    check (processor.pushUiNote ({1, 60, 100}), "same pitch after the round trip");
+    run (1);
+    check (events() >= 1, "same pitch sounds after the round trip");
+    check (processor.pushUiNote ({0, 60, 0}), "same pitch release");
+    run (40);
+    check (events() == 0, "same pitch retires after the round trip");
+
+    // Host MIDI channel 16 is untouched by editor-scoped boundaries.
+    midi.addEvent (juce::MidiMessage::noteOn (16, 60, 0.8f), 0);
+    run (1);
+    check (events() >= 1, "host ch16 voice active");
+    processor.cancelUiNotes();
+    run (2);
+    check (events() >= 1, "editor cancel spares the host ch16 voice");
+    accepted = 0;
+    while (processor.pushUiNote ({1, 60, 100}))
+        if (++accepted > 512) break;
+    run (2);
+    check (events() >= 1, "UI overflow cancel spares the host ch16 voice");
+    midi.addEvent (juce::MidiMessage::allNotesOff (16), 0);
+    run (2);
+    check (events() == 0, "host ch16 all-notes-off retires its own voice");
+}
 } // namespace
 
 int main()
@@ -573,6 +667,7 @@ int main()
     checkKeyboardOwnershipAndVisual();
     checkProcessorUiQueue();
     checkMidiOwnership();
+    checkProcessorLifecycleBoundaries();
     if (failures != 0) {
         std::printf ("FX UI workspace/keyboard: %d failure(s)\n", failures);
         return 1;

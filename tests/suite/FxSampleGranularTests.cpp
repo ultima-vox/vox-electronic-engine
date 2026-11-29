@@ -204,7 +204,7 @@ int main(){
                 const double w=static_cast<double>(i)*1024/(length-1), base=std::floor(w);
                 const auto hann=[](double j){return .5-.5*std::cos(6.283185307179586*j/1024);};
                 const double window=hann(base)+(w-base)*(hann(base+1)-hann(base));
-                const double want=x*window*.35*std::min(1.,i/(rate*.01))*.055;
+                const double want=x*window*.35*std::min(1.,i/(rate*.01))*(0.25*familyOutputTrim(vox::fx::NoiseFamily::granular));
                 maxError=std::max(maxError,std::abs(flat[i]-want));
             }
             check(maxError<2e-8,"reverse short-ring audio agrees with independent modulo/interpolation reference");

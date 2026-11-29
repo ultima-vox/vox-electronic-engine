@@ -55,8 +55,12 @@ public:
             double sum = 0;
             for (auto& v : voices_) sum += tick(v);
             sum += tick(retiring_);
-            // Conservative fixed gain for 8 active voices plus one retirement.
-            const auto sample = static_cast<float>(sum * 0.055);
+            // Mirrors the engine's defined output staging (NoiseRiser.h):
+            // master 0.25 times the riser per-family output trim (-2 dB,
+            // engine constant 0.7943). The reference stays an independent
+            // transcription of the DSP; only the staging constants are
+            // shared by definition.
+            const auto sample = static_cast<float>(sum * (0.25 * 0.7943));
             left[i] = sample;
             right[i] = sample;
         }

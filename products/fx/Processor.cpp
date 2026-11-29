@@ -445,8 +445,6 @@ void FxProcessor::prepareToPlay (double rate, int blockSize)
     (void) macroRuntime_.prepare (std::isfinite(rate) && rate >= 8000 && rate <= 384000 ? rate : 44100);
     programSequence_ = 0;publishPlayhead(false);audioEffects_ = effects::defaults();
     flushUiNoteQueue();
-    uiReleaseLatchLow_.store(0,std::memory_order_relaxed);
-    uiReleaseLatchHigh_.store(0,std::memory_order_relaxed);
     uiCancelPending_.store(false,std::memory_order_relaxed);
     hostNoteMaskLow_.store(0,std::memory_order_relaxed);
     hostNoteMaskHigh_.store(0,std::memory_order_relaxed);
@@ -598,8 +596,6 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         // Global panic / restore boundary: pending editor events must not
         // resurrect notes after this point.
         flushUiNoteQueue();
-        uiReleaseLatchLow_.store(0,std::memory_order_release);
-        uiReleaseLatchHigh_.store(0,std::memory_order_release);
         uiCancelPending_.store(false,std::memory_order_release);
     }
     barClock_.store(barClock,std::memory_order_relaxed);
@@ -617,8 +613,6 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         engine_.discardUiNotes();
         previewBus_.discardOnAudioThread();
         flushUiNoteQueue();
-        uiReleaseLatchLow_.store(0,std::memory_order_release);
-        uiReleaseLatchHigh_.store(0,std::memory_order_release);
     }else{
         if(audition==AuditionRequest::stop)engine_.stopPreview();
         if(audition==AuditionRequest::start)engine_.noteOn(1,60,.8f,eventDuration,selection!=0,selection,TriggerSource::preview);
@@ -629,38 +623,39 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     const bool patternHostReady=patternClock==PatternClock::ready44||patternClock==PatternClock::readyAssumed44;
     if(!wantsPattern)patternClock=PatternClock::inactive;
     else if(!admit&&patternHostReady)patternClock=PatternClock::waitingForState;
-    // Editor cancel (close/focus-loss/panic hook): flush first so queued
-    // note-ons cannot resurrect, then release every UI-owned voice only.
+    // Editor cancel (close/focus-loss/panic hook) and the fail-closed
+    // overflow path share this boundary. The epoch bump marks every event
+    // queued before the boundary stale — including releases, which must
+    // never pair with (and strand) a ticket issued after the boundary —
+    // then the queue is flushed and every UI voice released gracefully; the
+    // engine reconciles the UI ticket domain so the next same-pitch press
+    // pairs in wire order (TL P0 7240805688).
     if(uiCancelPending_.exchange(false,std::memory_order_acquire)){
+        uiGeneration_.fetch_add(1,std::memory_order_acq_rel);
         flushUiNoteQueue();
-        uiReleaseLatchLow_.store(0,std::memory_order_release);
-        uiReleaseLatchHigh_.store(0,std::memory_order_release);
         engine_.releaseUiNotes();
     }
     // UI keyboard notes are consumed at block start (position 0), before
     // host MIDI and pattern scheduling — including on empty blocks. Ring
-    // order is preserved; the overflow release latch is applied after the
-    // ring so a coalesced note-off always reaches its note-on. Releases are
-    // applied even when the graph is not admitted; note-ons are dropped
-    // (counted) while !admit or offline so stale events never burst later.
+    // order is preserved. The drain is bounded per callback (a concurrent
+    // editor flood cannot spin the audio thread unboundedly; leftovers drain
+    // on subsequent blocks). Both kinds are generation-checked: a stale
+    // release queued before an epoch boundary must not consume a ticket
+    // issued after it. Releases are applied even when the graph is not
+    // admitted; note-ons are dropped (counted) while !admit or offline so
+    // stale events never burst later.
     {
         UiNoteEvent event;
         const auto generation=uiGeneration_.load(std::memory_order_acquire);
-        while(uiNotePop(event)){
-            if(event.kind==0){ engine_.noteOff(0,event.note,TriggerSource::ui); continue; }
+        for(unsigned drained=0;drained<uiNoteCapacity&&uiNotePop(event);++drained){
             if(event.generation!=generation){
                 uiNoteDropped_.fetch_add(1,std::memory_order_relaxed);continue;}
+            if(event.kind==0){ engine_.noteOff(0,event.note,TriggerSource::ui); continue; }
             if(admit&&!offlineBounce)
                 (void)engine_.noteOn(0,event.note,static_cast<float>(event.velocity)/127.0f,
                                      eventDuration,selection!=0,selection,TriggerSource::ui);
             else uiNoteDropped_.fetch_add(1,std::memory_order_relaxed);
         }
-        const auto latchLo=uiReleaseLatchLow_.exchange(0,std::memory_order_acq_rel);
-        const auto latchHi=uiReleaseLatchHigh_.exchange(0,std::memory_order_acq_rel);
-        for(int note=0;note<64;++note)
-            if(latchLo&(std::uint64_t{1}<<note)) engine_.noteOff(0,note,TriggerSource::ui);
-        for(int note=64;note<128;++note)
-            if(latchHi&(std::uint64_t{1}<<(note-64))) engine_.noteOff(0,note,TriggerSource::ui);
     }
     if (buffer.getNumChannels() < 2 || size == 0) {
         midi.clear(); // This instrument has no MIDI output, including empty blocks.
