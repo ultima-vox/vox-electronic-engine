@@ -465,7 +465,12 @@ private:
         void paint (juce::Graphics& g) override;
     };
     FlowTrack flowTrack_;
-    std::array<vox::ui::VoxKnob,8> macroKnobs_ {};
+    // Default initialization (no brace initializer): empty-brace aggregate
+    // element init interacts with the explicit default-capable VoxKnob
+    // constructor and is rejected by MSVC /permissive- (C2512). Default
+    // initialization calls the same constructor and is accepted by GCC,
+    // Clang and MSVC alike.
+    std::array<vox::ui::VoxKnob,8> macroKnobs_;
     std::array<std::unique_ptr<juce::SliderParameterAttachment>,8> macroKnobAttachments_;
     vox::ui::VoxSectionHeader workspaceHeader_;
     Workspace workspace_ = Workspace::design;

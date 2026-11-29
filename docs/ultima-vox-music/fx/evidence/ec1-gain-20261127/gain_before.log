@@ -1,0 +1,15 @@
+
+=== BASELINE (normalized note60 vel1.0 120bpm, output=1.0, pre-encoding floats) ===
+ALL n=232 peak p10/50/90=-50.0/-42.5/-35.1 dBFS  activeRMS p50=-58.9 dBFS  silence=0 overload=0
+     quietest=voxfx.riser.meridian-gauze (-55.5 dB) loudest=voxfx.rhythm.neon-fault (-27.9 dB)
+  impact     n= 29 peak p50= -38.1  activeRMS p50= -53.2 dBFS
+  riser      n= 32 peak p50= -41.7  activeRMS p50= -59.7 dBFS
+  fall       n= 29 peak p50= -43.9  activeRMS p50= -60.1 dBFS
+  sweep      n= 28 peak p50= -43.9  activeRMS p50= -60.9 dBFS
+  zap        n= 29 peak p50= -39.5  activeRMS p50= -56.6 dBFS
+  rhythm     n= 29 peak p50= -41.2  activeRMS p50= -57.7 dBFS
+  atmosphere n= 27 peak p50= -46.5  activeRMS p50= -59.6 dBFS
+  stinger    n= 29 peak p50= -43.3  activeRMS p50= -59.8 dBFS
+authored rows (frozen note/BPM/velocity) n=232 peak p50=-42.6 dBFS
+rows=464 (inventory=232) missingAssets=0 legs=30/30 46.6s
+FX gain staging: 0 failure(s)
