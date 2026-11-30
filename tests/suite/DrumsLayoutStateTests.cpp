@@ -19,6 +19,9 @@ int main()
     const auto invalid = [&] (Document doc) { return ! encode (doc).has_value(); };
     for (int preset = 0; preset < 4; ++preset)
         check (roundTrip (factory (static_cast<Preset> (preset))), "factory layouts canonical, unique and bounded");
+    const auto composition = factory (Preset::composition), soundDesign = factory (Preset::soundDesign);
+    check (find (composition, Type::mixer)->payload[0] == 0 && find (soundDesign, Type::mixer)->payload[0] == 0,
+           "Composition and Sound Design start with a collapsed Mixer");
     auto doc = factory (Preset::beatmaking);
     check (roundTrip ({}), "empty v1 document is canonical; absent records use defaults");
     auto bytes = *encode (doc);

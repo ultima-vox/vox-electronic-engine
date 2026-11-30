@@ -316,11 +316,12 @@ struct PadControlSurface::Impl {
         if (width < 32) return 160;
         const auto settings = processor.kitStore().pad (pad);
         const bool synth = synthRelevant (settings), sampled = settings.source != kit::Source::synth;
-        const int columns = std::max (1, (width - 16) / 110), cellWidth = (width - 16) / columns;
-        int y = 8 + 24;
+        const bool cards = width >= 700;
+        int y = 8 + 24, bottom = y;
         if (apply)
         {
             title.setBounds (8, 8, width - 16, 24);
+            sectionFrames.fill ({});
             for (auto& control : controls)
                 for (auto* component : std::initializer_list<juce::Component*> { control->knob.get(), control->label.get(), control->combo.get(), control->toggle.get() })
                     if (component) component->setVisible (false);
@@ -331,11 +332,22 @@ struct PadControlSurface::Impl {
         for (unsigned section = 0; section < sections.size(); ++section)
         {
             const bool closed = (collapsed & (1u << section)) != 0;
-            if (apply) { sections[section]->setBounds (8, y, width - 16, 28); sections[section]->setButtonText (juce::String (closed ? "+ " : "- ") + names[section]); }
+            const int panelX = cards ? 8 + static_cast<int> (section) * (width - 16) / 4 : 8;
+            const int panelRight = cards ? 8 + static_cast<int> (section + 1) * (width - 16) / 4 : width - 8;
+            const int panelWidth = std::max (1, panelRight - panelX - (cards ? 4 : 0));
+            if (cards) y = 32;
+            const int panelTop = y;
+            const int columns = std::max (1, panelWidth / 110), cellWidth = panelWidth / columns;
+            if (apply) { sections[section]->setBounds (panelX, y, panelWidth, 28); sections[section]->setButtonText (juce::String (closed ? "+ " : "- ") + names[section]); }
             y += 30;
-            if (closed) continue;
+            if (closed)
+            {
+                if (apply) sectionFrames[section] = { panelX, panelTop, panelWidth, 30 };
+                bottom = std::max (bottom, y);
+                continue;
+            }
             int item = 0;
-            const auto cell = [&] { const auto bounds = juce::Rectangle<int> (8 + item % columns * cellWidth, y + item / columns * 96, cellWidth, 92).reduced (3); ++item; return bounds; };
+            const auto cell = [&] { const auto bounds = juce::Rectangle<int> (panelX + item % columns * cellWidth, y + item / columns * 96, cellWidth, 92).reduced (3); ++item; return bounds; };
             // Source selector first; all other bindings keep their canonical order.
             for (int pass = 0; pass < 2; ++pass)
                 for (auto& control : controls)
@@ -360,20 +372,22 @@ struct PadControlSurface::Impl {
             y += ((item + columns - 1) / columns) * 96;
             if (section == 0 && sampled)
             {
-                int x = 8;
+                int x = panelX;
                 for (auto* button : { &a, &b, &load, &clear, &library })
                 {
-                    const int buttonWidth = button == &a || button == &b ? 48 : 82;
-                    if (x > 8 && x + buttonWidth > width - 8) { x = 8; y += 30; }
+                    const int buttonWidth = std::min (panelWidth, button == &a || button == &b ? 48 : 82);
+                    if (x > panelX && x + buttonWidth > panelX + panelWidth) { x = panelX; y += 30; }
                     if (apply) { button->setVisible (true); button->setBounds (x + 1, y + 1, buttonWidth - 2, 28); }
                     x += buttonWidth;
                 }
                 y += 30;
-                if (apply) { status.setVisible (true); wave.setVisible (true); status.setBounds (8, y, width - 16, 24); wave.setBounds (8, y + 24, width - 16, 150); }
+                if (apply) { status.setVisible (true); wave.setVisible (true); status.setBounds (panelX, y, panelWidth, 24); wave.setBounds (panelX, y + 24, panelWidth, 150); }
                 y += 182;
             }
+            if (apply) sectionFrames[section] = { panelX, panelTop, panelWidth, y - panelTop };
+            bottom = std::max (bottom, y);
         }
-        return y + 8;
+        return (cards ? bottom : y) + 8;
     }
     PadControlSurface& owner;
     DrumsProcessor& processor;
@@ -386,6 +400,7 @@ struct PadControlSurface::Impl {
     std::vector<std::unique_ptr<Control>> controls;
     std::vector<std::unique_ptr<Host>> hosts;
     std::array<std::unique_ptr<vox::ui::VoxButton>, 4> sections;
+    std::array<juce::Rectangle<int>, 4> sectionFrames {};
     std::uint8_t collapsed = 0;
     std::uint64_t uiEpoch = 0;
     juce::Label title, status;
@@ -448,6 +463,14 @@ void PadControlSurface::paint (juce::Graphics& g)
                                             juce::Colour (0xff151820), bounds.getBottomRight(), false));
     g.fillRect (bounds);
     g.setColour (juce::Colour (0xff38414e)); g.drawRect (bounds.reduced (0.5f), 1.0f);
+    if (impl_ && impl_->group == Group::sound)
+        for (const auto& section : impl_->sectionFrames)
+        {
+            auto frame = section.toFloat().reduced (0.5f);
+            if (frame.isEmpty()) continue;
+            g.setColour (juce::Colour (0xff151920)); g.fillRoundedRectangle (frame, 5.0f);
+            g.setColour (juce::Colour (0xff343c48)); g.drawRoundedRectangle (frame, 5.0f, 0.8f);
+        }
 }
 void PadControlSurface::resized()
 {

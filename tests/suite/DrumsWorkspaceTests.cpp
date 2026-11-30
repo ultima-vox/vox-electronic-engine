@@ -1009,6 +1009,25 @@ void testFreshProductionWorkflows()
             press (*undo); pump(); juce::MemoryBlock after; p->getStateInformation (after);
             check (after == before, "Kit/Pattern/Song Undo Load restores complete state exactly");
         }
+    if (std::getenv ("VOX_WORKSPACE_SCREENSHOTS"))
+    {
+        const auto musicalBefore = p->patterns().encodeCurrent().data;
+        ui->applyWorkspace (layout::factory (layout::Preset::beatmaking)); pump(); // Restore the real Inspector.
+        for (const auto size : { juce::Point<int> { 1040, 700 }, { 1440, 900 } })
+        {
+            editor->setSize (size.x, size.y);
+            const auto suffix = juce::String (size.x) + "x" + juce::String (size.y) + ".png";
+            ui->applyWorkspace (layout::factory (layout::Preset::composition)); ui->pollForTesting(); pump();
+            captureProduction ("production-song-" + suffix);
+            ui->applyWorkspace (layout::factory (layout::Preset::soundDesign)); ui->pollForTesting(); pump();
+            captureProduction ("production-sound-" + suffix);
+            auto layout = ui->layout(); layout.primary = workspace::Editor::sample; layout.split = workspace::Split::single;
+            ui->setLayout (layout); ui->pollForTesting(); pump(); captureProduction ("production-sample-" + suffix);
+            ui->applyWorkspace (layout::factory (layout::Preset::mixing)); ui->pollForTesting(); pump();
+            captureProduction ("production-mixing-" + suffix);
+        }
+        check (p->patterns().encodeCurrent().data == musicalBefore, "presentation captures do not modify pattern data");
+    }
     p->editorBeingDeleted (editor.get()); editor.reset(); p->releaseResources(); pump();
 }
 
@@ -1857,6 +1876,18 @@ void testFullSoundFlow()
     sound.structuralCombo ("output")->setSelectedItemIndex (8, juce::sendNotificationSync);
     check (p->kitStore().pad (0).output == 8, "Full Sound output selects the existing Out9 structural route");
     for (int width : { 320, 376, 720, 1100 }) { sound.setSize (width, sound.preferredHeight (width)); checkToolLayout (sound); }
+    auto* sourceSection = find (find, sound, "sound.section.0");
+    auto* shapeSection = find (find, sound, "sound.section.1");
+    auto* filterSection = find (find, sound, "sound.section.2");
+    auto* outputSection = find (find, sound, "sound.section.3");
+    check (sourceSection && shapeSection && filterSection && outputSection
+           && sourceSection->getY() == shapeSection->getY() && shapeSection->getY() == filterSection->getY()
+           && filterSection->getY() == outputSection->getY() && sourceSection->getRight() <= shapeSection->getX()
+           && shapeSection->getRight() <= filterSection->getX() && filterSection->getRight() <= outputSection->getX(),
+           "wide Sound editor presents the four live signal-flow modules side by side");
+    sound.setSize (376, sound.preferredHeight (376));
+    check (sourceSection && shapeSection && sourceSection->getY() < shapeSection->getY(),
+           "narrow Sound editor stacks the live signal-flow modules");
     int changes = 0; sound.onSectionsChanged = [&] { ++changes; };
     auto* drive = sound.structuralSlider ("drive");
     if (drive->onDragStart) drive->onDragStart();

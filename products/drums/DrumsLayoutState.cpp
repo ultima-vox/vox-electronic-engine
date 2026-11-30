@@ -141,8 +141,8 @@ Document factory (Preset preset)
 {
     if (static_cast<Byte> (preset) > 3) preset = Preset::beatmaking;
     Byte primary = 16, secondary = 17, count = 1, mixer = 1;
-    if (preset == Preset::composition) { primary = 17; secondary = 16; count = 2; }
-    if (preset == Preset::soundDesign) { primary = 18; secondary = 19; count = 2; }
+    if (preset == Preset::composition) { primary = 17; secondary = 16; count = 2; mixer = 0; }
+    if (preset == Preset::soundDesign) { primary = 18; secondary = 19; count = 2; mixer = 0; }
     if (preset == Preset::mixing) mixer = 2;
     Bytes central { count, 0, 244, 1, primary };
     if (count == 2) central.push_back (secondary);
