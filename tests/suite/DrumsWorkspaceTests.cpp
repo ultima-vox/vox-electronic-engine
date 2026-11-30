@@ -21,6 +21,11 @@
 
 namespace {
 int failures = 0;
+class WorkflowPlayHead final : public juce::AudioPlayHead {
+public:
+    juce::Optional<PositionInfo> getPosition() const override { return position; }
+    PositionInfo position;
+};
 void check (bool ok, const juce::String& message)
 {
     if (! ok) { std::printf ("FAIL workspace: %s\n", message.toRawUTF8()); ++failures; }
@@ -823,6 +828,34 @@ void testFreshProductionWorkflows()
                "Generate Pattern produces inspectable notes without changing the selected slot");
         if (lane >= 0)
         {
+            // Explicit host transport and an empty MIDI buffer: this must be
+            // the generated sequencer, not a separately auditioned pad.
+            WorkflowPlayHead head;
+            head.position.setBpm (120.0);
+            head.position.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 });
+            head.position.setIsPlaying (true);
+            p->setPlayHead (&head);
+            auto* mode = p->state().getParameter ("drm.seq.mode");
+            check (mode != nullptr, "production sequencer mode is present");
+            if (mode)
+            {
+                mode->setValueNotifyingHost (mode->convertTo0to1 (1.0f)); // Internal
+                juce::AudioBuffer<float> rendered (p->getTotalNumOutputChannels(), 128);
+                float playbackPeak = 0.0f;
+                unsigned playedMask = 0;
+                for (int frame = 0; frame < 96000; frame += 128)
+                {
+                    head.position.setPpqPosition (static_cast<double> (frame) / 24000.0);
+                    rendered.clear(); juce::MidiBuffer noMidi;
+                    p->processBlock (rendered, noMidi);
+                    playbackPeak = std::max (playbackPeak, rendered.getMagnitude (0, 0, rendered.getNumSamples()));
+                    playedMask |= p->takeHitMask();
+                }
+                check (playedMask != 0 && playbackPeak > 1e-5f,
+                       "generated Pattern produces sequencer hits and audible output during host playback without MIDI input");
+                mode->setValueNotifyingHost (mode->convertTo0to1 (originalTransportMode));
+            }
+            p->setPlayHead (nullptr);
             juce::AudioBuffer<float> audio (p->getTotalNumOutputChannels(), 128); audio.clear();
             juce::MidiBuffer midi; midi.addEvent (juce::MidiMessage::noteOn (1, p->kitStore().pad (lane).note, juce::uint8 (110)), 0);
             float peak = 0;
