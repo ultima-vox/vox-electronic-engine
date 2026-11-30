@@ -91,6 +91,16 @@ private:
 
 class PadCell final : public juce::Component {
 public:
+    class Select final : public juce::TextButton {
+    public:
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            visual::surface (g, getLocalBounds().toFloat(), getToggleState(), over, down, hasKeyboardFocus (true), isEnabled());
+            g.setColour ((getToggleState() ? visual::accent : visual::muted).withAlpha (isEnabled() ? 1.0f : 0.4f));
+            g.setFont (juce::FontOptions (getWidth() < 28 ? 8.0f : 9.0f));
+            g.drawFittedText ("SEL", getLocalBounds().reduced (1, 0), juce::Justification::centred, 1, 0.6f);
+        }
+    };
     class Face final : public juce::Button {
     public:
         Face() : juce::Button ("Audition pad") { setTriggeredOnMouseDown (true); }
@@ -140,7 +150,15 @@ public:
         select.setButtonText ("SEL");
         select.setTooltip ("Select pad; does not play audio");
         hit.setTooltip ("Audition at velocity 110; does not change selection");
+        mute.setButtonText ("M"); solo.setButtonText ("S");
+        mute.setName ("Pad " + juce::String (pad_ + 1) + " mute");
+        solo.setName ("Pad " + juce::String (pad_ + 1) + " solo");
+        mute.setTooltip ("Mute this pad"); solo.setTooltip ("Solo this pad");
+        const auto id = juce::String (padPrefix (pad_));
+        muteAttachment_ = std::make_unique<ButtonAttachment> (p.state(), id + ".mute", mute);
+        soloAttachment_ = std::make_unique<ButtonAttachment> (p.state(), id + ".solo", solo);
         addAndMakeVisible (select); addAndMakeVisible (hit); addAndMakeVisible (peak_);
+        addAndMakeVisible (mute); addAndMakeVisible (solo);
     }
     void update (bool selected, float peak, bool hitNow)
     {
@@ -168,17 +186,20 @@ public:
         peak_.setBounds (r.removeFromRight (4)); r.removeFromRight (2);
         if (list)
         {
-            select.setBounds (r.removeFromRight (36));
-            hit.setBounds (r);
+            solo.setBounds (r.removeFromRight (26)); mute.setBounds (r.removeFromRight (26));
+            select.setBounds (r.removeFromRight (36)); hit.setBounds (r);
         }
         else
         {
-            select.setBounds (r.removeFromBottom (24));
+            auto controls = r.removeFromBottom (24);
+            select.setBounds (controls.removeFromLeft (controls.getWidth() * 40 / 100));
+            mute.setBounds (controls.removeFromLeft (controls.getWidth() / 2)); solo.setBounds (controls);
             hit.setBounds (r);
         }
     }
     bool list = false;
-    juce::TextButton select;
+    Select select;
+    juce::ToggleButton mute, solo;
     Face hit;
 private:
     void refreshLabel()
@@ -192,6 +213,7 @@ private:
     int pad_;
     Peak peak_;
     float active_ = 0.0f;
+    std::unique_ptr<ButtonAttachment> muteAttachment_, soloAttachment_;
 };
 
 class StepInspector final : public juce::Component {

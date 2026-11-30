@@ -1093,6 +1093,36 @@ void testMixerAndFocus()
         for (auto* child : parent.getChildren()) if (auto* found = self (self, *child, name)) return found;
         return nullptr;
     };
+    for (int pad = 1; pad <= 16; ++pad)
+        check (find (find, ui, "Pad " + juce::String (pad) + " mute") != nullptr
+               && find (find, ui, "Pad " + juce::String (pad) + " solo") != nullptr,
+               "all sixteen Rack pads expose their own mute and solo controls");
+    auto* rackMute = dynamic_cast<juce::Button*> (find (find, ui, "Pad 1 mute"));
+    auto* rackSolo = dynamic_cast<juce::Button*> (find (find, ui, "Pad 1 solo"));
+    check (rackMute && rackSolo && rackMute->isVisible() && rackSolo->isVisible(), "Rack exposes pad mute and solo alongside separate select/audition");
+    if (rackMute && rackSolo)
+    {
+        const auto selected = ui.selection().pad();
+        const auto& selection = ui.padSelectButton (0);
+        const auto& audition = ui.padHitButton (0);
+        check (! selection.getBounds().intersects (rackMute->getBounds()) && ! rackMute->getBounds().intersects (rackSolo->getBounds())
+               && ! audition.getBounds().intersects (rackMute->getBounds()), "Rack select, audition and M/S have separate hit targets");
+        ui.setListView (true);
+        check (! selection.getBounds().intersects (rackMute->getBounds()) && ! rackMute->getBounds().intersects (rackSolo->getBounds())
+               && ! audition.getBounds().intersects (rackMute->getBounds()), "Rack list mode keeps select, audition and M/S separate");
+        ui.setListView (false);
+        p->takeHitMask();
+        rackMute->setToggleState (true, juce::sendNotificationSync);
+        rackSolo->setToggleState (true, juce::sendNotificationSync);
+        check (plain (*p, "drm.p01.mute") > 0.5f && plain (*p, "drm.p01.solo") > 0.5f
+               && plain (*p, "drm.p16.mute") < 0.5f && plain (*p, "drm.p16.solo") < 0.5f,
+               "Rack M/S controls drive only the addressed existing host parameters");
+        check (ui.selection().pad() == selected && p->takeHitMask() == 0, "Rack M/S do not select or audition");
+        for (const auto* id : { "drm.p01.mute", "drm.p01.solo" })
+            if (auto* parameter = p->state().getParameter (id)) parameter->setValueNotifyingHost (parameter->convertTo0to1 (0.0f));
+        pump();
+        check (! rackMute->getToggleState() && ! rackSolo->getToggleState(), "Host automation updates Rack M/S controls");
+    }
     auto requested = ui.layout(); requested.split = workspace::Split::vertical;
     requested.mixer = workspace::MixerSize::expanded; requested.ratio = 0.15f; ui.setLayout (requested);
     auto* focus = dynamic_cast<juce::Button*> (find (find, ui, "Focus central editor"));
