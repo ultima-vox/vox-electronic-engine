@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include "PatternExport.h"
+#include "FactoryContent.h"
 
 #include "DrumsWorkspace.h"
 #include "Presets.h"
@@ -245,6 +246,24 @@ bool DrumsProcessor::applyStyleDefaults()
     return true;
 }
 
+bool DrumsProcessor::applyFactoryGeneratorSettings()
+{
+    auto current = generator();
+    const int style = static_cast<int> (current.style);
+    if (current.custom || style < 0 || style >= factoryStyleCount || ! styleAvailable (current.style)) return false;
+    const auto preset = factoryStyleGenerator (style);
+    const auto before = generatorValues (current), after = generatorValues (preset);
+    if (before == after && current.seed == preset.seed) return false;
+    auto entry = std::make_unique<PatternHistory::Entry>();
+    entry->slot = -1;
+    entry->hasSettings = true; entry->settingsBefore = before; entry->settingsAfter = after;
+    entry->hasGeneratorSeed = true; entry->seedBefore = current.seed; entry->seedAfter = preset.seed;
+    setGeneratorValues (current, after); current.seed = preset.seed;
+    setGenerator (current); patternHistory().push (std::move (entry));
+    updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true));
+    return true;
+}
+
 RoleProposal DrumsProcessor::proposeRoles() const
 {
     auto kit = store_.snapshot();
@@ -408,6 +427,9 @@ DrumsProcessor::DrumsProcessor()
         auto g = generator();
         setGeneratorValues (g, values);
         setGenerator (g);
+    });
+    patternHistory_.setSeedSink ([this] (std::uint32_t seed) {
+        auto g = generator(); g.seed = seed; setGenerator (g);
     });
     events_.resize (midiCapacity);
     live_ = defaultKit();
@@ -1127,6 +1149,7 @@ DrumsProcessor::ProductRestore DrumsProcessor::readProductState (const preset::S
 juce::AudioProcessorEditor* DrumsProcessor::createEditor()
 {
     auto* editor = new vox::suite::SuiteEditor (*this);
+    editor->setDrumsPresentation();
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
     {
         const auto requested = editorSize();

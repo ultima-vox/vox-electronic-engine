@@ -6,7 +6,7 @@ namespace vox::ui {
 
 // The single VOX look for every JUCE control the plugin shows. No control
 // falls back to the stock LookAndFeel_V4 appearance.
-class VoxLookAndFeel final : public juce::LookAndFeel_V4 {
+class VoxLookAndFeel : public juce::LookAndFeel_V4 {
 public:
     VoxLookAndFeel();
 

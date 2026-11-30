@@ -260,3 +260,13 @@ Verify live HEAD and the PR's exact-source evidence before resuming.
 
 Gate 1 is accepted in #127 comment 6980638479. Do not reopen browser polishing or
 another owner visual-approval loop. Arena owns #156 FX and #160 browser work.
+
+
+## Factory generator setting examples
+
+The native Generator offers an explicit Use factory settings action for each of the 23 selected factory styles. It recalls eight typed generator amounts and deterministic seed as one Undo/Redo step, preserves current lane locks, kit and music, displays the suggested tempo range and leaves host tempo unchanged. Generation actions still advance the seed before generating; this control does not claim to reproduce a particular factory Pattern/Song. User styles retain their own defaults flow. This does not complete the outstanding factory audio, licensing/listening or UI-acceptance gates.
+
+
+## Native workbench presentation checkpoint
+
+The current production Drums editor uses a product-specific graphite/amber control skin and title frame, tactile 4x4 pad cards with separate selection, indexed coloured Step lanes and an eight-channel Mixer bank with width-aware scrolling. The default left dock is wider; stored widths are restored unchanged. Generator and Presets remain direct actions. The Drums-specific look derives from the existing family look; the base look remains unchanged for FX/Synth. Linux workspace/layout/Drums candidate and FX/Synth shell checks were run; see the PR ledger for exact SHA and results. Offscreen JUCE captures are not Windows DPI, DAW or owner approval. Full reference geometry and interaction coverage, dock drag preview, content/listening/licences and RT/Windows gates remain open.

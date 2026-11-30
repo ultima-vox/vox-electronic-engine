@@ -1,0 +1,83 @@
+#pragma once
+
+// Drums-only application of the approved #160 workbench palette. The shared
+// VOX look remains unchanged for the other products.
+#include "VoxComponents.h"
+#include "VoxLookAndFeel.h"
+
+namespace vox::drums {
+namespace visual {
+inline const juce::Colour background { 0xff11141b };
+inline const juce::Colour panel { 0xff191d26 };
+inline const juce::Colour raised { 0xff242a34 };
+inline const juce::Colour border { 0xff38414e };
+inline const juce::Colour accent { 0xffffc474 };
+inline const juce::Colour text { 0xffe8ebf1 };
+inline const juce::Colour muted { 0xffa4adbb };
+
+inline void surface (juce::Graphics& g, juce::Rectangle<float> r, bool selected,
+                     bool hover, bool down, bool focus, bool enabled)
+{
+    r = r.reduced (0.5f);
+    const float opacity = enabled ? 1.0f : 0.38f;
+    const auto top = selected ? juce::Colour (0xff443b30) : juce::Colour (hover ? 0xff343b47 : 0xff2a303a);
+    const auto bottom = selected ? juce::Colour (0xff292622) : juce::Colour (0xff191d25);
+    g.setGradientFill (juce::ColourGradient (top.withAlpha (opacity), r.getTopLeft(),
+                                            bottom.withAlpha (opacity), r.getBottomLeft(), false));
+    g.fillRoundedRectangle (r, 5.0f);
+    if (! down) { g.setColour (juce::Colours::white.withAlpha (0.055f * opacity)); g.drawHorizontalLine (juce::roundToInt (r.getY() + 1), r.getX() + 4, r.getRight() - 4); }
+    g.setColour ((focus ? accent.brighter (0.2f) : selected ? accent.withAlpha (0.75f) : hover ? border.brighter (0.4f) : border).withAlpha (opacity));
+    g.drawRoundedRectangle (r, 5.0f, focus ? 1.5f : 0.8f);
+}
+} // namespace visual
+
+class DrumsButton : public vox::ui::VoxButton {
+public:
+    using VoxButton::VoxButton;
+    void paintButton (juce::Graphics& g, bool hover, bool down) override
+    {
+        const auto type = getType();
+        const bool selected = type == Type::Primary || (type == Type::Toggle && getToggleState());
+        visual::surface (g, getLocalBounds().toFloat(), selected, hover, down, hasKeyboardFocus (true), isEnabled());
+        const auto text = type == Type::Danger ? juce::Colour (0xffff9292) : selected ? visual::accent : visual::text;
+        g.setColour (text.withAlpha (isEnabled() ? 1.0f : 0.4f));
+        g.setFont (juce::FontOptions (juce::jlimit (10.0f, 12.0f, getHeight() * 0.42f)));
+        g.drawFittedText (getButtonText(), getLocalBounds().reduced (4, 0), juce::Justification::centred, 1, 0.8f);
+    }
+};
+
+class DrumsLookAndFeel final : public vox::ui::VoxLookAndFeel {
+public:
+    DrumsLookAndFeel()
+    {
+        setColour (juce::ComboBox::backgroundColourId, visual::panel);
+        setColour (juce::ComboBox::outlineColourId, visual::border);
+        setColour (juce::PopupMenu::backgroundColourId, visual::panel);
+        setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff55422d));
+        setColour (juce::TextEditor::backgroundColourId, visual::background);
+        setColour (juce::ScrollBar::thumbColourId, juce::Colour (0xff6a7180));
+    }
+    void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool hover, bool down) override
+    {
+        visual::surface (g, b.getLocalBounds().toFloat(), b.getToggleState(), hover, down, b.hasKeyboardFocus (true), b.isEnabled());
+    }
+    void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool hover, bool down) override
+    {
+        auto bounds = b.getLocalBounds().toFloat().reduced (1.0f);
+        if (b.getButtonText().isEmpty()) bounds = bounds.withSizeKeepingCentre (juce::jmin (36.0f, bounds.getWidth()), bounds.getHeight());
+        visual::surface (g, bounds, b.getToggleState(), hover, down, b.hasKeyboardFocus (true), b.isEnabled());
+        g.setColour ((b.getToggleState() ? visual::accent : visual::muted).withAlpha (b.isEnabled() ? 1.0f : 0.4f));
+        g.setFont (juce::FontOptions (juce::jlimit (9.0f, 11.0f, bounds.getHeight() * 0.48f)));
+        const auto label = b.getButtonText().isEmpty() ? (b.getToggleState() ? "ON" : "OFF") : b.getButtonText();
+        g.drawFittedText (label, bounds.toNearestInt().reduced (2, 0), juce::Justification::centred, 1);
+    }
+    void drawComboBox (juce::Graphics& g, int width, int height, bool down, int, int, int, int, juce::ComboBox& box) override
+    {
+        visual::surface (g, { 0, 0, static_cast<float> (width), static_cast<float> (height) }, false,
+                         box.isMouseOver (true), down, box.hasKeyboardFocus (true), box.isEnabled());
+        const float x = static_cast<float> (width) - 13.0f, y = static_cast<float> (height) * 0.5f;
+        juce::Path arrow; arrow.startNewSubPath (x - 4, y - 2); arrow.lineTo (x, y + 2); arrow.lineTo (x + 4, y - 2);
+        g.setColour (visual::muted.withAlpha (box.isEnabled() ? 1.0f : 0.4f)); g.strokePath (arrow, juce::PathStrokeType (1.3f));
+    }
+};
+} // namespace vox::drums

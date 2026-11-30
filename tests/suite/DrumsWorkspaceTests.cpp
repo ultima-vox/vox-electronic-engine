@@ -507,14 +507,14 @@ void testLayoutLifecycle()
             0.0f, 0.0f, 0.0f, 0.0f, 0.0f, ui.get(), ui.get(), juce::Time::getCurrentTime(), at,
             juce::Time::getCurrentTime(), 1, false);
     };
-    ui->mouseDown (event (210, true)); ui->mouseDrag (event (245, true));
-    check (ui->layout().leftWidth == 245 && save() == beat, "save during divider drag uses the prior committed layout");
-    ui->mouseUp (event (245, false));
+    ui->mouseDown (event (262, true)); ui->mouseDrag (event (295, true));
+    check (ui->layout().leftWidth == 295 && save() == beat, "save during divider drag uses the prior committed layout");
+    ui->mouseUp (event (295, false));
     check (save() != beat, "divider release commits layout");
-    ui->mouseDown (event (247, true)); ui->mouseDrag (event (265, true));
+    ui->mouseDown (event (297, true)); ui->mouseDrag (event (315, true));
     p->setStateInformation (beat.getData(), static_cast<int> (beat.getSize())); pump();
-    ui->mouseUp (event (265, false));
-    check (ui->layout().leftWidth == 208 && save() == beat, "restore cancels a divider drag; stale release cannot overwrite restored state");
+    ui->mouseUp (event (315, false));
+    check (ui->layout().leftWidth == 260 && save() == beat, "restore cancels a divider drag; stale release cannot overwrite restored state");
     p->setStateInformation (original.getData(), static_cast<int> (original.getSize()));
     ui.reset(); pump();
     ui = std::make_unique<DrumsWorkspace> (*p);
@@ -766,6 +766,56 @@ void testVisibleGeneratorAndPresets()
     }
 }
 
+void testFactoryGeneratorSettings()
+{
+    using namespace vox::drums;
+    auto p = std::make_unique<DrumsProcessor>();
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p->createEditorAndMakeActive());
+    auto* frame = dynamic_cast<vox::suite::SuiteEditor*> (editor.get());
+    auto* ui = frame ? dynamic_cast<DrumsWorkspace*> (frame->content()) : nullptr;
+    check (ui != nullptr, "factory generator settings use production editor");
+    if (! ui) { if (editor) p->editorBeingDeleted (editor.get()); return; }
+    editor->setSize (1040, 700); pump();
+    auto* shortcut = ui->buttonFor ("workspace.generator");
+    if (shortcut) press (*shortcut);
+    pump();
+    auto* page = ui->toolPage (workspace::DockTool::generator);
+    auto* recall = page ? dynamic_cast<juce::Button*> (page->named ("factory.settings")) : nullptr;
+    check (recall && recall->isVisible() && recall->isEnabled(), "factory settings action is visible in Generator");
+    if (recall)
+    {
+        const auto pattern = p->patterns().encodeCurrent().data;
+        const auto kit = KitStore::encode (p->kitStore().snapshot()).data;
+        const auto slot = p->currentSlot();
+        for (int style = 0; style < factoryStyleCount; ++style)
+        {
+            auto before = p->generator(); before.style = static_cast<Style> (style); before.custom.reset();
+            before.seed = 17; before.laneLocks = 0x8421;
+            setGeneratorValues (before, GeneratorValues { 0.01f, 0.02f, 0.03f, 0.04f, 0.05f, 0.06f, 0.07f, 0.08f });
+            p->setGenerator (before); p->patternHistory().clear(); page->update();
+            press (*recall);
+            const auto actual = p->generator(), example = factoryStyleGenerator (style);
+            check (generatorValues (actual) == generatorValues (example) && actual.seed == example.seed
+                   && actual.style == before.style && actual.laneLocks == before.laneLocks,
+                   "factory settings recall all eight amounts and seed while preserving style and locks");
+            check (p->patterns().encodeCurrent().data == pattern && KitStore::encode (p->kitStore().snapshot()).data == kit
+                   && p->currentSlot() == slot, "factory settings never apply kit or musical edits");
+            p->patternHistory().undo (p->patterns());
+            check (p->generator() == before, "factory settings Undo restores previous amounts and seed");
+            p->patternHistory().redo (p->patterns());
+            check (p->generator() == actual, "factory settings Redo restores amounts and seed");
+            const auto steps = p->patternHistory().size();
+            press (*recall);
+            check (p->patternHistory().size() == steps, "recalling identical factory settings adds no Undo entry");
+        }
+        juce::MemoryBlock saved; p->getStateInformation (saved);
+        auto restored = std::make_unique<DrumsProcessor>();
+        restored->setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
+        check (restored->generator() == p->generator(), "factory generator settings and style identity survive project reopen");
+    }
+    p->editorBeingDeleted (editor.get()); editor.reset(); pump();
+}
+
 void testFreshProductionWorkflows()
 {
     using namespace vox::drums;
@@ -860,7 +910,14 @@ void testFreshProductionWorkflows()
                 mode->setValueNotifyingHost (mode->convertTo0to1 (originalTransportMode));
             }
             p->setPlayHead (nullptr);
+            // Remove sequencer voices and FX tails before the independent MIDI
+            // audition, then prove the same processor is silent without input.
+            p->releaseResources(); p->prepareToPlay (48000, 128);
             juce::AudioBuffer<float> audio (p->getTotalNumOutputChannels(), 128); audio.clear();
+            juce::MidiBuffer silentMidi; p->processBlock (audio, silentMidi);
+            check (audio.getMagnitude (0, 0, audio.getNumSamples()) < 1e-7f,
+                   "MIDI audition control is silent after sequencer reset without MIDI input");
+            audio.clear();
             juce::MidiBuffer midi; midi.addEvent (juce::MidiMessage::noteOn (1, p->kitStore().pad (lane).note, juce::uint8 (110)), 0);
             float peak = 0;
             for (int n = 0; n < 20; ++n) { audio.clear(); p->processBlock (audio, midi); midi.clear(); peak = std::max (peak, audio.getMagnitude (0, 0, audio.getNumSamples())); }
@@ -1053,6 +1110,27 @@ void testMixerAndFocus()
     {
         bank->setSelectedItemIndex (1, juce::sendNotificationSync);
         check (layout::find (p->layoutState().document, layout::Type::mixer)->payload[5] == 1, "Mixer bank selection persists without adding host parameters");
+        ui.setSize (1440, 900); bank->setSelectedItemIndex (0, juce::sendNotificationSync);
+        auto* firstLevel = find (find, ui, "Pad 1 level");
+        auto* ninthLevel = find (find, ui, "Pad 9 level");
+        auto* viewport = firstLevel ? firstLevel->findParentComponentOfClass<juce::Viewport>() : nullptr;
+        if (viewport && firstLevel && ninthLevel)
+        {
+            const auto first = viewport->getViewedComponent()->getLocalArea (firstLevel, firstLevel->getLocalBounds());
+            const auto ninth = viewport->getViewedComponent()->getLocalArea (ninthLevel, ninthLevel->getLocalBounds());
+            check (viewport->getViewArea().intersects (first) && ! viewport->getViewArea().intersects (ninth),
+                   "wide compact Mixer starts with the first eight channels");
+            bank->setSelectedItemIndex (1, juce::sendNotificationSync);
+            check (viewport->getViewArea().intersects (ninth) && ! viewport->getViewArea().intersects (first),
+                   "wide Mixer bank 9-16 reveals its actual controls");
+            ui.setSize (1280, 720);
+            const auto resizedFirst = viewport->getViewedComponent()->getLocalArea (firstLevel, firstLevel->getLocalBounds());
+            const auto resizedNinth = viewport->getViewedComponent()->getLocalArea (ninthLevel, ninthLevel->getLocalBounds());
+            check (viewport->getViewArea().intersects (resizedNinth) && ! viewport->getViewArea().intersects (resizedFirst),
+                   "resizing keeps the selected Mixer bank in view");
+        }
+        else check (false, "Mixer bank controls have a shared viewport");
+        ui.setSize (1040, 600);
     }
     const auto event = [&] (juce::Point<float> at, bool down) {
         return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at,
@@ -1060,7 +1138,8 @@ void testMixerAndFocus()
             0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &ui, &ui, juce::Time::getCurrentTime(), at,
             juce::Time::getCurrentTime(), 1, false);
     };
-    ui.mouseDown (event ({ 210, 70 }, true)); ui.mouseDrag (event ({ 242, 70 }, true)); ui.mouseUp (event ({ 242, 70 }, false));
+    const float dockDivider = static_cast<float> (ui.layout().leftWidth + 2);
+    ui.mouseDown (event ({ dockDivider, 70 }, true)); ui.mouseDrag (event ({ dockDivider + 32, 70 }, true)); ui.mouseUp (event ({ dockDivider + 32, 70 }, false));
     check (std::abs (ui.layout().ratio - 0.15f) < 0.0001f, "moving a dock divider does not rewrite a valid narrow split ratio");
     juce::MemoryBlock before; p->getStateInformation (before);
     ui.mouseDown (event ({ 500, 317 }, true)); ui.mouseDrag (event ({ 500, 290 }, true));
@@ -2058,6 +2137,7 @@ int main()
     pump();
     testVisibleGeneratorAndPresets();
     pump();
+    testFactoryGeneratorSettings();
     testFreshProductionWorkflows();
     pump();
     testNativeDocking();

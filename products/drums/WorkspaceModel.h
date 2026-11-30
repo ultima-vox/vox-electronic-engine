@@ -38,7 +38,7 @@ enum class Editor { step, song, sound, sample };
 enum class DockTool { inspector, generator, library, routing, diagnostics };
 
 struct Layout {
-    int leftWidth = 208, rightWidth = 220;
+    int leftWidth = 260, rightWidth = 220;
     bool leftVisible = true, rightVisible = true, leftRail = false, rightRail = false, centralVisible = true;
     int compactHeight = 170, expandedHeight = 280, maximized = 255;
     float ratio = 0.5f;

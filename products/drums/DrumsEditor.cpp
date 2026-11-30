@@ -1,4 +1,5 @@
 #include "DrumsEditor.h"
+#include "DrumsVisual.h"
 
 #include "DrumsParameters.h"
 #include "Processor.h"
@@ -165,13 +166,13 @@ DrumsPanel::DrumsPanel (DrumsProcessor& processor) : processor_ (processor)
     configurePadValueText (*this);
 
     // Sample slot buttons.
-    playerA_ = std::make_unique<vox::ui::VoxButton> ("A", vox::ui::VoxButton::Type::Toggle);
-    playerB_ = std::make_unique<vox::ui::VoxButton> ("B", vox::ui::VoxButton::Type::Toggle);
+    playerA_ = std::make_unique<DrumsButton> ("A", vox::ui::VoxButton::Type::Toggle);
+    playerB_ = std::make_unique<DrumsButton> ("B", vox::ui::VoxButton::Type::Toggle);
     playerA_->onClick = [this] { selectPlayer (0); };
     playerB_->onClick = [this] { selectPlayer (1); };
-    loadButton_ = std::make_unique<vox::ui::VoxButton> ("Load", vox::ui::VoxButton::Type::Primary);
-    clearButton_ = std::make_unique<vox::ui::VoxButton> ("Clear");
-    libraryButton_ = std::make_unique<vox::ui::VoxButton> ("Library");
+    loadButton_ = std::make_unique<DrumsButton> ("Load", vox::ui::VoxButton::Type::Primary);
+    clearButton_ = std::make_unique<DrumsButton> ("Clear");
+    libraryButton_ = std::make_unique<DrumsButton> ("Library");
     loadButton_->setTooltip ("Load a WAV, AIFF, FLAC or Ogg file into the selected pad's player");
     libraryButton_->setTooltip ("Copy the file into the VOX Drums sample library so the project finds it by content");
     loadButton_->onClick = [this] {
@@ -255,7 +256,7 @@ DrumsPanel::DrumsPanel (DrumsProcessor& processor) : processor_ (processor)
     transport_->setFont (vox::ui::typography::valueText());
     transport_->setColour (juce::Label::textColourId, c::text);
     addAndMakeVisible (*transport_);
-    songMode_ = std::make_unique<vox::ui::VoxButton> ("Song Mode", vox::ui::VoxButton::Type::Toggle);
+    songMode_ = std::make_unique<DrumsButton> ("Song Mode", vox::ui::VoxButton::Type::Toggle);
     songMode_->setClickingTogglesState (true);
     songMode_->setTooltip ("On: the sequencer plays the song timeline. Off: it plays the selected pattern.");
     songMode_->onClick = [this] {
@@ -263,7 +264,7 @@ DrumsPanel::DrumsPanel (DrumsProcessor& processor) : processor_ (processor)
         processor_.editSong ([on] (SongData& s) { s.songMode = on; });
     };
     addAndMakeVisible (*songMode_);
-    variation_ = std::make_unique<vox::ui::VoxButton> ("Swap A/B");
+    variation_ = std::make_unique<DrumsButton> ("Swap A/B");
     variation_->setTooltip ("Swap the selected pattern with its variation B");
     variation_->onClick = [this] {
         if (auto* swap = steps_->button ("swap"))

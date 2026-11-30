@@ -166,6 +166,9 @@ public:
     // they were). False, nothing changed and no step, when the style has no
     // definition or the values already are the defaults.
     bool applyStyleDefaults();
+    // Explicit factory example settings for the selected factory style; one
+    // undo step for eight amounts and seed. Does not change music or kit.
+    bool applyFactoryGeneratorSettings();
     int currentSlot() const;
 
     //== pad roles (issue 132, DROL), message thread

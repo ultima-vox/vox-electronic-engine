@@ -52,7 +52,7 @@ struct DockGroup {
     bool operator== (const DockGroup&) const = default;
 };
 struct Dock {
-    unsigned width = 208;
+    unsigned width = 260;
     bool rail = false;
     std::vector<DockGroup> groups;
     bool operator== (const Dock&) const = default;

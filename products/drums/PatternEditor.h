@@ -20,6 +20,7 @@
 
 #include "PatternStore.h"
 #include "VoxComponents.h"
+#include "DrumsVisual.h"
 
 #include <functional>
 #include <memory>
@@ -57,9 +58,9 @@ bool editSteps (DrumsProcessor&, const StepTarget&, StepField, double value, con
 // decided from the event positions, not from juce::Button's hover state,
 // which Button::mouseDrag re-arms on every drag event over the button.
 // Keyboard and accessibility activation still go through onClick.
-class MidiDragButton final : public vox::ui::VoxButton {
+class MidiDragButton final : public DrumsButton {
 public:
-    using vox::ui::VoxButton::VoxButton;
+    using DrumsButton::DrumsButton;
     static constexpr int dragThreshold = 6;
     std::function<void()> onDragStart;
     bool dragInProgress() const noexcept { return dragStarted_; }

@@ -4,6 +4,7 @@
 // accessibility and attachment surface without changing libs/vox-ui's API.
 #include "VoxComponents.h"
 #include "Tokens.h"
+#include "DrumsVisual.h"
 
 namespace vox::drums {
 class DrumsDial final : public vox::ui::VoxKnob {
@@ -53,7 +54,7 @@ public:
         juce::Path value;
         const float origin = bipolar_ ? start + (end - start) * static_cast<float> (input.valueToProportionOfLength (0)) : start;
         value.addCentredArc (centre.x, centre.y, radius - 2, radius - 2, 0, origin, angle, true);
-        g.setColour (enabled ? c::accent.withAlpha (input.isMouseOverOrDragging() ? 1.0f : 0.75f) : c::textMuted);
+        g.setColour (enabled ? visual::accent.withAlpha (input.isMouseOverOrDragging() ? 1.0f : 0.75f) : c::textMuted);
         g.strokePath (value, juce::PathStrokeType (2.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         const auto body = r.reduced (radius * 0.23f);
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xff87949b), body.getTopLeft(),
@@ -71,7 +72,7 @@ public:
         g.drawLine (juce::Line<float> (base, tip), 2.0f);
         if (input.hasKeyboardFocus (true))
         {
-            g.setColour (c::accent); g.drawRoundedRectangle (r.expanded (1), 4, 1);
+            g.setColour (visual::accent); g.drawRoundedRectangle (r.expanded (1), 4, 1);
         }
         g.setColour (enabled ? c::textSecondary : c::textMuted);
         g.setFont (juce::FontOptions (11));

@@ -1,11 +1,13 @@
 #include "DrumsPages.h"
 
 #include "FactoryContent.h"
+#include "StyleRegistry.h"
 #include "Presets.h"
 #include "Processor.h"
 #include "Tokens.h"
 #include "Typography.h"
 #include "DrumsDial.h"
+#include "DrumsVisual.h"
 #include "PatternEditor.h"
 
 #include <deque>
@@ -15,7 +17,7 @@ namespace {
 
 namespace c = vox::ui::tokens::colour;
 namespace sp = vox::ui::tokens::spacing;
-using vox::ui::VoxButton;
+using VoxButton = DrumsButton;
 using vox::ui::VoxComboBox;
 using vox::ui::VoxKnob;
 using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -372,6 +374,14 @@ public:
                                       : juce::String ("Nothing changed: the amounts already are the style defaults"),
                               juce::dontSendNotification);
         });
+        action (factorySettings_, "Use factory settings", "Apply the selected factory style's eight example amounts and seed; kit and patterns stay unchanged",
+                [this] {
+            const bool changed = processor_.applyFactoryGeneratorSettings();
+            refresh();
+            status_->setText (changed ? "Factory example settings applied; kit and patterns unchanged"
+                                      : "No change: unavailable for user styles or settings already match",
+                              juce::dontSendNotification);
+        });
         status_ = makeLabel ("", true);
         addAndMakeVisible (*status_);
         refresh();
@@ -395,6 +405,7 @@ public:
             style_->setBounds (area.removeFromTop (30)); seed_->setBounds (area.removeFromTop (22));
             pattern_->setBounds (area.removeFromTop (32).reduced (1));
             song_->setBounds (area.removeFromTop (32).reduced (1));
+            factorySettings_->setBounds (area.removeFromTop (32).reduced (1));
             for (int row = 0; row < 4; ++row)
             {
                 auto cells = area.removeFromTop (86);
@@ -459,6 +470,7 @@ public:
         undo_->setBounds (buttons.removeFromLeft (cw).reduced (2));
         redo_->setBounds (buttons.removeFromLeft (cw).reduced (2));
         defaults_->setBounds (buttons.reduced (2));
+        factorySettings_->setBounds (area.removeFromTop (32).reduced (2));
         area.removeFromTop (sp::sm);
         status_->setBounds (area.removeFromTop (20));
     }
@@ -467,6 +479,7 @@ public:
     {
         if (name == "style") return style_.get();
         if (name == "seed") return seed_.get();
+        if (name == "factory.settings") return factorySettings_.get();
         if (name == "status") return status_.get();
         if (name == "pattern") return pattern_.get();
         if (name == "song") return song_.get();
@@ -541,6 +554,22 @@ private:
         for (int lane = 0; lane < padCount; ++lane)
             locks_[static_cast<std::size_t> (lane)]->setToggleState ((shown_.laneLocks & (1u << lane)) != 0, juce::dontSendNotification);
         seed_->setText ("Seed " + juce::String (shown_.seed), juce::dontSendNotification);
+        if (! shown_.custom)
+        {
+            if (const auto* info = style::infoById (static_cast<int> (shown_.style)))
+            {
+                const auto kit = factoryKitOfStyle (info->id);
+                styleLabel_->setText ("Style | " + juce::String (info->tempoMin) + "-" + juce::String (info->tempoMax) + " BPM suggested", juce::dontSendNotification);
+                seed_->setTooltip ("Suggested tempo " + juce::String (info->tempoMin) + "-" + juce::String (info->tempoMax)
+                                   + " BPM; paired kit: " + factoryKitInfo (kit).name + ". Tempo is informational.");
+            }
+        }
+        else
+        {
+            styleLabel_->setText ("Style", juce::dontSendNotification);
+            seed_->setTooltip ("User style: factory settings are unavailable.");
+        }
+        factorySettings_->setEnabled (! shown_.custom && styleAvailable (shown_.style));
         refreshing_ = false;
     }
 
@@ -551,7 +580,7 @@ private:
     std::unique_ptr<VoxComboBox> style_;
     std::array<std::unique_ptr<VoxKnob>, 8> amounts_;
     std::array<std::unique_ptr<VoxButton>, padCount> locks_, mutate_;
-    std::unique_ptr<VoxButton> pattern_, song_, mutateButton_, fill_, variation_, undo_, redo_, defaults_;
+    std::unique_ptr<VoxButton> pattern_, song_, mutateButton_, fill_, variation_, undo_, redo_, defaults_, factorySettings_;
 };
 
 //==============================================================================
@@ -1108,13 +1137,13 @@ std::unique_ptr<Page> makeAdvancedPage (DrumsProcessor& p) { return std::make_un
 //==============================================================================
 SongStrip::SongStrip (DrumsProcessor& processor, juce::Colour accent) : processor_ (processor), accent_ (accent)
 {
-    const auto toggle = [this] (std::unique_ptr<VoxButton>& b, const juce::String& text, const juce::String& tip) {
+    const auto toggle = [this] (std::unique_ptr<vox::ui::VoxButton>& b, const juce::String& text, const juce::String& tip) {
         b = std::make_unique<VoxButton> (text, VoxButton::Type::Toggle);
         b->setClickingTogglesState (true);
         b->setTooltip (tip);
         addAndMakeVisible (*b);
     };
-    const auto action = [this] (std::unique_ptr<VoxButton>& b, const juce::String& text, const juce::String& tip, std::function<void()> run) {
+    const auto action = [this] (std::unique_ptr<vox::ui::VoxButton>& b, const juce::String& text, const juce::String& tip, std::function<void()> run) {
         b = std::make_unique<VoxButton> (text);
         b->setTooltip (tip);
         b->onClick = std::move (run);

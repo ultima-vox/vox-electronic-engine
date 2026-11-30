@@ -1,5 +1,6 @@
 #pragma once
 #include "Tokens.h"
+#include "DrumsVisual.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace vox::drums {
@@ -32,11 +33,11 @@ public:
                                                 juce::Colour (0xff354651), cap.getBottomRight(), false));
         g.fillRoundedRectangle (cap, 2);
         g.setColour (c::textSecondary.withAlpha (0.5f)); g.drawRoundedRectangle (cap, 2, 0.7f);
-        g.setColour (isEnabled() ? c::accent : c::textMuted);
+        g.setColour (isEnabled() ? visual::accent : c::textMuted);
         g.drawHorizontalLine (juce::roundToInt (position), cap.getX() + 3, cap.getRight() - 3);
         if (hasKeyboardFocus (true))
         {
-            g.setColour (c::accent); g.drawRoundedRectangle (cap.expanded (2), 3, 1);
+            g.setColour (visual::accent); g.drawRoundedRectangle (cap.expanded (2), 3, 1);
         }
     }
 };

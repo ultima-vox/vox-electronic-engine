@@ -1,4 +1,5 @@
 #include "PatternEditor.h"
+#include "DrumsVisual.h"
 
 #include "DrumsParameters.h"
 #include "Processor.h"
@@ -281,18 +282,26 @@ public:
                 auto r = area.reduced (w > 8.0f ? 1.0f : 0.5f);
                 const int start = t.cellStartTick (beat, inBeat);
                 const bool playing = owner_.bar_ == owner_.playBar_ && owner_.playStep_ >= start && owner_.playStep_ < start + t.cellTicks (beat);
-                g.setColour (playing ? c::panelRaised.brighter (0.35f) : (inBeat == 0 ? c::panelRaised : c::control));
-                g.fillRect (r);
+                g.setColour (playing ? juce::Colour (0xff4b5058) : (inBeat == 0 ? juce::Colour (0xff2b303a) : juce::Colour (0xff222731)));
+                g.fillRoundedRectangle (r, 2.0f);
+                g.setColour (juce::Colour (0xff39414d));
+                g.drawRoundedRectangle (r, 2.0f, 0.6f);
                 if (cellValue.on)
                 {
                     const float alpha = laneOn ? 0.3f + 0.7f * static_cast<float> (cellValue.velocity) / 127.0f : 0.25f;
-                    g.setColour (owner_.accent_.withAlpha (alpha));
+                    static const juce::Colour laneColours[] { juce::Colour (0xffdcb076), juce::Colour (0xffcd9788),
+                        juce::Colour (0xffcd9788), juce::Colour (0xff82bcae), juce::Colour (0xff82bcae),
+                        juce::Colour (0xff97a8d3), juce::Colour (0xffc79586), juce::Colour (0xff82bcae),
+                        juce::Colour (0xffb49ace), juce::Colour (0xffb49ace), juce::Colour (0xffb49ace),
+                        juce::Colour (0xffb49ace), juce::Colour (0xffb49ace), juce::Colour (0xffb49ace),
+                        juce::Colour (0xffb49ace), juce::Colour (0xffb49ace) };
+                    g.setColour (laneColours[lane].withAlpha (alpha));
                     // Probability below 100 %: the step fills only that share.
                     auto fill = r.reduced (1.0f);
                     if (cellValue.probability < 100)
                         fill = fill.removeFromBottom (fill.getHeight() * static_cast<float> (cellValue.probability) / 100.0f);
                     fill = fill.translated (static_cast<float> (cellValue.microTicks) / static_cast<float> (t.cellTicks (beat)) * w, 0.0f);
-                    g.fillRect (fill);
+                    g.fillRoundedRectangle (fill, 2.0f);
                     if (cellValue.ratchet > 1)
                     {
                         g.setColour (c::background.withAlpha (0.7f));
@@ -442,7 +451,7 @@ PatternEditor::PatternEditor (DrumsProcessor& processor, juce::Colour accent) : 
     setName ("pattern editor");
     const auto button = [this] (std::unique_ptr<vox::ui::VoxButton>& b, const juce::String& text, const juce::String& tip,
                                 vox::ui::VoxButton::Type type = vox::ui::VoxButton::Type::Secondary) {
-        b = std::make_unique<vox::ui::VoxButton> (text, type);
+        b = std::make_unique<DrumsButton> (text, type);
         b->setTooltip (tip);
         addAndMakeVisible (*b);
     };
@@ -1221,7 +1230,7 @@ void MidiDragButton::mouseDown (const juce::MouseEvent& e)
     // OS drag took, a failed export) ends here.
     pressed_ = true;
     dragStarted_ = false;
-    VoxButton::mouseDown (e);   // the pressed look; no click on mouse-down
+    DrumsButton::mouseDown (e);   // the pressed look; no click on mouse-down
 }
 
 void MidiDragButton::mouseDrag (const juce::MouseEvent& e)
@@ -1236,7 +1245,7 @@ void MidiDragButton::mouseDrag (const juce::MouseEvent& e)
             onDragStart();   // may run the OS drag; this gesture never clicks
         return;
     }
-    VoxButton::mouseDrag (e);
+    DrumsButton::mouseDrag (e);
 }
 
 void MidiDragButton::mouseUp (const juce::MouseEvent& e)
@@ -1254,10 +1263,10 @@ void MidiDragButton::mouseUp (const juce::MouseEvent& e)
 void PatternEditor::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b2934), bounds.getTopLeft(),
-                                            juce::Colour (0xff0e1821), bounds.getBottomRight(), false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1c2029), bounds.getTopLeft(),
+                                            juce::Colour (0xff151820), bounds.getBottomRight(), false));
     g.fillRect (bounds);
-    g.setColour (juce::Colour (0xff344754)); g.drawRect (bounds.reduced (0.5f), 1.0f);
+    g.setColour (juce::Colour (0xff343b48)); g.drawRect (bounds.reduced (0.5f), 1.0f);
 }
 
 void PatternEditor::resized()

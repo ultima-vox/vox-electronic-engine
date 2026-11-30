@@ -1,4 +1,5 @@
 #include "PadControlSurface.h"
+#include "DrumsVisual.h"
 #include "PadControlBindings.h"
 #include "Processor.h"
 #include "Tokens.h"
@@ -137,7 +138,7 @@ struct PadControlSurface::Impl {
             static constexpr const char* names[] { "Source", "Shaping", "Filter / Envelope", "Output" };
             for (unsigned n = 0; n < sections.size(); ++n)
             {
-                sections[n] = std::make_unique<vox::ui::VoxButton> (names[n]);
+                sections[n] = std::make_unique<DrumsButton> (names[n]);
                 sections[n]->setName ("sound.section." + juce::String (n));
                 sections[n]->onClick = [this, n] { owner.setCollapsedSections (static_cast<std::uint8_t> (collapsed ^ (1u << n))); };
                 owner.addAndMakeVisible (*sections[n]);
@@ -389,7 +390,7 @@ struct PadControlSurface::Impl {
     std::uint64_t uiEpoch = 0;
     juce::Label title, status;
     SampleWaveform wave;
-    vox::ui::VoxButton a, b, load, clear, library;
+    DrumsButton a, b, load, clear, library;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String message;
 };
@@ -443,10 +444,10 @@ void PadControlSurface::update()
 void PadControlSurface::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff25343f), bounds.getTopLeft(),
-                                            juce::Colour (0xff101a23), bounds.getBottomRight(), false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff242a34), bounds.getTopLeft(),
+                                            juce::Colour (0xff151820), bounds.getBottomRight(), false));
     g.fillRect (bounds);
-    g.setColour (juce::Colour (0xff405361)); g.drawRect (bounds.reduced (0.5f), 1.0f);
+    g.setColour (juce::Colour (0xff38414e)); g.drawRect (bounds.reduced (0.5f), 1.0f);
 }
 void PadControlSurface::resized()
 {

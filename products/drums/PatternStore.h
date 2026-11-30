@@ -396,11 +396,14 @@ public:
         // the eight values in style::Param order, applied through setSettingsSink.
         bool hasSettings = false;
         std::array<float, 8> settingsBefore {}, settingsAfter {};
+        bool hasGeneratorSeed = false;
+        std::uint32_t seedBefore = 0, seedAfter = 0;
     };
     // Where undo/redo of a role edit goes (the processor's roles).
     void setRoleSink (std::function<void (const PadRoles&)> sink) { roleSink_ = std::move (sink); }
     // Where undo/redo of a settings edit goes (the processor's generator values).
     void setSettingsSink (std::function<void (const std::array<float, 8>&)> sink) { settingsSink_ = std::move (sink); }
+    void setSeedSink (std::function<void (std::uint32_t)> sink) { seedSink_ = std::move (sink); }
     void push (std::unique_ptr<Entry> entry);
     // Replaces the newest entry's result (one knob drag = one undo step);
     // false if there is none for `slot` or it can be redone instead.
@@ -423,6 +426,7 @@ private:
     std::vector<std::unique_ptr<Entry>> undo_, redo_;
     std::function<void (const PadRoles&)> roleSink_;
     std::function<void (const std::array<float, 8>&)> settingsSink_;
+    std::function<void (std::uint32_t)> seedSink_;
 };
 
 } // namespace vox::drums

@@ -628,6 +628,8 @@ int PatternHistory::undo (PatternStore& store)
         roleSink_ (e->rolesBefore);
     if (e->hasSettings && settingsSink_)
         settingsSink_ (e->settingsBefore);
+    if (e->hasGeneratorSeed && seedSink_)
+        seedSink_ (e->seedBefore);
     const int slot = e->slot;
     redo_.push_back (std::move (e));
     return slot;
@@ -651,6 +653,8 @@ int PatternHistory::redo (PatternStore& store)
         roleSink_ (e->rolesAfter);
     if (e->hasSettings && settingsSink_)
         settingsSink_ (e->settingsAfter);
+    if (e->hasGeneratorSeed && seedSink_)
+        seedSink_ (e->seedAfter);
     const int slot = e->slot;
     undo_.push_back (std::move (e));
     return slot;

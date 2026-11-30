@@ -1,4 +1,5 @@
 #include "DrumsRolesPanel.h"
+#include "DrumsVisual.h"
 #include "Processor.h"
 #include "StyleRegistry.h"
 #include "Tokens.h"
@@ -149,7 +150,7 @@ private:
                 if (notice.kind == RoleNotice::Kind::duplicate || notice.kind == RoleNotice::Kind::missingRequired)
                 {
                     const bool duplicate = notice.kind == RoleNotice::Kind::duplicate;
-                    auto button = std::make_unique<vox::ui::VoxButton> (duplicate ? "Use pad " + juce::String (notice.otherPad + 1)
+                    auto button = std::make_unique<DrumsButton> (duplicate ? "Use pad " + juce::String (notice.otherPad + 1)
                                                                                               : "Assign " + juce::String (padRoleName (notice.role)) + "...");
                     button->setName (duplicate ? "roles.use." + juce::String (notice.otherPad + 1)
                                               : "roles.assign." + juce::String (static_cast<int> (notice.role)));
@@ -193,7 +194,7 @@ private:
     DrumsProcessor& processor_;
     std::unique_ptr<Page> generator_;
     juce::Component roleContent_;
-    vox::ui::VoxButton settings_, roles_, propose_, apply_, cancel_, undo_, redo_, noticeSummary_;
+    DrumsButton settings_, roles_, propose_, apply_, cancel_, undo_, redo_, noticeSummary_;
     std::array<juce::Label, 16> labels_;
     std::array<vox::ui::VoxComboBox, 16> choices_;
     juce::Label status_, notices_;

@@ -1,5 +1,6 @@
 #pragma once
 #include "DrumsPages.h"
+#include "DrumsVisual.h"
 #include "StyleLibrary.h"
 
 namespace vox::drums {
@@ -51,7 +52,7 @@ private:
     bool rebuilding_ = false;
     juce::ListBox list_ { "User styles", this };
     juce::Label title_, detail_, status_, notice_, pendingText_;
-    vox::ui::VoxButton use_, import_, export_, refresh_, remove_, replace_, keepBoth_, confirmRemove_, cancel_;
+    DrumsButton use_, import_, export_, refresh_, remove_, replace_, keepBoth_, confirmRemove_, cancel_;
     std::unique_ptr<juce::FileChooser> chooser_;
 };
 

@@ -96,10 +96,10 @@ void DrumsDockZone::configure (std::optional<layout::Dock> model, Panel panel, H
 void DrumsDockZone::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff263541), bounds.getTopLeft(),
-                                            juce::Colour (0xff101922), bounds.getBottomRight(), false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff242a34), bounds.getTopLeft(),
+                                            juce::Colour (0xff171b23), bounds.getBottomRight(), false));
     g.fillRect (bounds);
-    g.setColour (juce::Colour (0xff405362)); g.drawRect (bounds, 1.0f);
+    g.setColour (juce::Colour (0xff38414e)); g.drawRect (bounds, 1.0f);
     g.setColour (c::border);
     for (std::size_t n = 1; n < groups_.size(); ++n) g.fillRect (0, groups_[n]->getY() - 4, getWidth(), 2);
 }
