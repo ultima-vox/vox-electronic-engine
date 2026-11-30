@@ -12,9 +12,10 @@ public:
     using Height = std::function<int (layout::Byte)>;
     using Commit = std::function<void (const layout::Dock&)>;
     using Menu = std::function<void (unsigned, layout::Byte, juce::Component&)>;
+    using PanelDrag = std::function<void (layout::Byte, juce::Point<int>, bool)>;
     explicit DrumsDockZone (layout::Type side);
     ~DrumsDockZone() override;
-    void configure (std::optional<layout::Dock>, Panel, Height, Commit, Menu);
+    void configure (std::optional<layout::Dock>, Panel, Height, Commit, Menu, PanelDrag = {});
     void clear();
     void resized() override;
     void paint (juce::Graphics&) override;
@@ -25,6 +26,9 @@ public:
     static const char* panelName (layout::Byte) noexcept;
     std::size_t groupCount() const noexcept;
     juce::TabbedButtonBar* tabs (std::size_t) noexcept;
+    juce::Component* dragHandle (std::size_t) noexcept;
+    int groupAt (juce::Point<int>) const noexcept;
+    juce::Rectangle<int> groupBounds (std::size_t) const noexcept;
 private:
     struct Group;
     std::optional<layout::Dock> model_;

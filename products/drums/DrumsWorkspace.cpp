@@ -843,6 +843,11 @@ struct DrumsWorkspace::Impl {
     std::uint64_t layoutEpoch = 0;
     int selectedPlayer = 0;
     int mixerStripWidth = 84;
+    bool panelDragActive = false, panelDragValid = false;
+    layout::Byte draggedPanel = 0;
+    std::uint64_t panelDragGeneration = 0, panelDragEpoch = 0;
+    juce::Rectangle<int> panelDragPreview;
+    std::optional<layout::Document> panelDragCandidate;
     Inspector inspector;
     PatternEditor steps;
     SongStrip song;
@@ -900,6 +905,14 @@ void DrumsWorkspace::globalFocusChanged (juce::Component* focused)
             }
 }
 void DrumsWorkspace::paint (juce::Graphics& g) { g.fillAll (visual::background); }
+void DrumsWorkspace::paintOverChildren (juce::Graphics& g)
+{
+    const auto& i = *impl_;
+    if (! i.panelDragActive || i.panelDragPreview.isEmpty()) return;
+    const auto colour = i.panelDragValid ? visual::accent : juce::Colour (0xffff6d6d);
+    g.setColour (colour.withAlpha (0.16f)); g.fillRoundedRectangle (i.panelDragPreview.toFloat(), 5.0f);
+    g.setColour (colour); g.drawRoundedRectangle (i.panelDragPreview.toFloat().reduced (1), 5.0f, 2.0f);
+}
 const workspace::Selection& DrumsWorkspace::selection() const noexcept { return impl_->selection; }
 const DrumsWorkspace::Telemetry& DrumsWorkspace::telemetry() const noexcept { return impl_->telemetry; }
 void DrumsWorkspace::selectPad (int pad)
@@ -1043,6 +1056,8 @@ juce::Slider* DrumsWorkspace::returnSlider (const juce::String& id)
     return nullptr;
 }
 void DrumsWorkspace::pollForTesting() { timerCallback(); }
+bool DrumsWorkspace::dockPreviewValidForTesting() const noexcept { return impl_->panelDragActive && impl_->panelDragValid; }
+juce::Rectangle<int> DrumsWorkspace::dockPreviewForTesting() const noexcept { return impl_->panelDragActive ? impl_->panelDragPreview : juce::Rectangle<int>(); }
 juce::Slider* DrumsWorkspace::sliderFor (const juce::String& id)
 {
     auto& i = *impl_;
@@ -1082,6 +1097,7 @@ void DrumsWorkspace::changeListenerCallback (juce::ChangeBroadcaster*)
 void DrumsWorkspace::readLayout()
 {
     auto& i = *impl_;
+    i.panelDragActive = false; i.panelDragCandidate.reset(); i.panelDragPreview = {};
     const auto snapshot = i.processor.layoutState();
     i.applyingLayout = true;
     i.steps.update(); i.song.update();
@@ -1182,7 +1198,8 @@ void DrumsWorkspace::readLayout()
             if (*live != *expected) { readLayout(); return; }
             auto committed = nextDock; committed.width = width;
             commitDockDocument (layout::setDock (current.document, side, committed));
-        }, [this, side] (unsigned group, layout::Byte id, juce::Component& target) { showDockMenu (side, group, id, target); });
+        }, [this, side] (unsigned group, layout::Byte id, juce::Component& target) { showDockMenu (side, group, id, target); },
+           [this] (layout::Byte panel, juce::Point<int> screen, bool drop) { handlePanelDrag (panel, screen, drop); });
     };
     configure (i.leftDock, layout::Type::left, leftDock); configure (i.rightDock, layout::Type::right, rightDock);
     i.applyingLayout = false;
@@ -1315,6 +1332,45 @@ DrumsDockZone& DrumsWorkspace::dockZone (layout::Type side)
 }
 PatternEditor& DrumsWorkspace::patternEditor() { return impl_->steps; }
 SongStrip& DrumsWorkspace::songEditor() { return impl_->song; }
+void DrumsWorkspace::handlePanelDrag (layout::Byte panel, juce::Point<int> screen, bool drop)
+{
+    auto& i = *impl_;
+    const auto snapshot = i.processor.layoutState();
+    if (! i.panelDragActive)
+    {
+        i.panelDragActive = true; i.draggedPanel = panel;
+        i.panelDragGeneration = snapshot.generation; i.panelDragEpoch = i.processor.patternEpoch();
+    }
+    const auto point = getLocalPoint (nullptr, screen);
+    i.panelDragCandidate.reset(); i.panelDragValid = false;
+    i.panelDragPreview = juce::Rectangle<int> (point.x - 10, point.y - 10, 20, 20).getIntersection (getLocalBounds());
+    if (panel == i.draggedPanel && snapshot.generation == i.panelDragGeneration && i.processor.patternEpoch() == i.panelDragEpoch)
+        for (const auto side : { layout::Type::left, layout::Type::right })
+        {
+            auto& zone = side == layout::Type::left ? i.leftDock : i.rightDock;
+            if (! zone.isVisible() || ! zone.getBounds().contains (point)) continue;
+            const auto local = zone.getLocalPoint (this, point);
+            const auto group = zone.groupAt (local);
+            if (group < 0) break;
+            i.panelDragCandidate = layout::movePanel (snapshot.document, panel, side, static_cast<unsigned> (group), false);
+            i.panelDragValid = i.panelDragCandidate.has_value();
+            i.panelDragPreview = zone.groupBounds (static_cast<std::size_t> (group)).translated (zone.getX(), zone.getY()).reduced (2);
+            break;
+        }
+    repaint();
+    if (! drop) return;
+    auto candidate = std::move (i.panelDragCandidate);
+    const auto generation = i.panelDragGeneration, epoch = i.panelDragEpoch;
+    i.panelDragActive = false; i.panelDragPreview = {}; repaint();
+    if (! candidate) return;
+    const juce::Component::SafePointer<DrumsWorkspace> weak (this);
+    juce::MessageManager::callAsync ([weak, candidate = std::move (*candidate), generation, epoch] {
+        if (weak && weak->impl_->processor.patternEpoch() == epoch
+            && weak->impl_->processor.layoutState().generation == generation)
+            weak->commitDockDocument (candidate);
+    });
+}
+
 void DrumsWorkspace::showDockMenu (layout::Type side, unsigned sourceGroup, layout::Byte panel, juce::Component& target)
 {
     juce::ignoreUnused (sourceGroup);

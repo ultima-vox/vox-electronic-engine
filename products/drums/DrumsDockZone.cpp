@@ -9,11 +9,34 @@ struct DrumsDockZone::Group final : juce::Component {
         std::function<void (int)> changed;
         void currentTabChanged (int index, const juce::String&) override { if (changed) changed (index); }
     };
+    struct Grip final : juce::Component, juce::SettableTooltipClient {
+        layout::Byte panel = 0; PanelDrag drag; bool started = false;
+        Grip() { setName ("Move dock panel"); setTooltip ("Drag this panel to a side dock"); setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (juce::Colour (0xff9ba6b5));
+            const auto centre = getLocalBounds().getCentre();
+            for (int y = -4; y <= 4; y += 4) for (int x = -2; x <= 2; x += 4)
+                g.fillEllipse (static_cast<float> (centre.x + x - 1), static_cast<float> (centre.y + y - 1), 2.0f, 2.0f);
+        }
+        void mouseDown (const juce::MouseEvent&) override { started = false; }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (! started && e.getDistanceFromDragStart() <= 6) return;
+            started = true; if (drag) drag (panel, e.getScreenPosition(), false);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (started && drag) drag (panel, e.getScreenPosition(), true);
+            started = false;
+        }
+    };
     Group (const layout::DockGroup& group, Panel panel, Height height, std::function<void (int)> changed,
-           std::function<void (juce::Component&)> menu)
+           std::function<void (juce::Component&)> menu, PanelDrag drag)
         : height_ (std::move (height)), panel_ (group.tabs[group.active])
     {
-        addAndMakeVisible (tabs_); addAndMakeVisible (actions_); addAndMakeVisible (viewport_);
+        addAndMakeVisible (grip_); addAndMakeVisible (tabs_); addAndMakeVisible (actions_); addAndMakeVisible (viewport_);
+        grip_.panel = panel_; grip_.drag = std::move (drag);
         tabs_.setName ("Dock group tabs");
         for (auto id : group.tabs) tabs_.addTab (panelName (id), c::panel, -1);
         tabs_.setCurrentTabIndex (group.active, false);
@@ -28,12 +51,13 @@ struct DrumsDockZone::Group final : juce::Component {
     {
         auto area = getLocalBounds();
         auto header = area.removeFromTop (26);
-        actions_.setBounds (header.removeFromRight (26)); tabs_.setBounds (header);
+        actions_.setBounds (header.removeFromRight (26)); grip_.setBounds (header.removeFromLeft (20)); tabs_.setBounds (header);
         viewport_.setBounds (area);
         if (auto* panel = viewport_.getViewedComponent())
             panel->setSize (std::max (196, area.getWidth() - viewport_.getScrollBarThickness()),
                             std::max (area.getHeight(), height_ (panel_)));
     }
+    Grip grip_;
     Tabs tabs_;
     juce::TextButton actions_;
     juce::Viewport viewport_;
@@ -66,7 +90,7 @@ void DrumsDockZone::clear()
 {
     ++generation_; dragging_ = -1; groups_.clear(); rail_.setVisible (false);
 }
-void DrumsDockZone::configure (std::optional<layout::Dock> model, Panel panel, Height height, Commit commit, Menu menu)
+void DrumsDockZone::configure (std::optional<layout::Dock> model, Panel panel, Height height, Commit commit, Menu menu, PanelDrag drag)
 {
     clear(); model_ = std::move (model); commit_ = std::move (commit);
     setVisible (model_.has_value());
@@ -88,7 +112,7 @@ void DrumsDockZone::configure (std::optional<layout::Dock> model, Panel panel, H
                         auto next = *weak->model_; next.groups[n].active = static_cast<layout::Byte> (tab);
                         const auto commit = weak->commit_; commit (next);
                     });
-                }, [menu, n, active] (juce::Component& target) { menu (static_cast<unsigned> (n), active, target); });
+                }, [menu, n, active] (juce::Component& target) { menu (static_cast<unsigned> (n), active, target); }, drag);
             addAndMakeVisible (*group); groups_.push_back (std::move (group));
         }
     resized();
@@ -164,4 +188,13 @@ void DrumsDockZone::mouseUp (const juce::MouseEvent&)
 }
 std::size_t DrumsDockZone::groupCount() const noexcept { return groups_.size(); }
 juce::TabbedButtonBar* DrumsDockZone::tabs (std::size_t n) noexcept { return n < groups_.size() ? &groups_[n]->tabs_ : nullptr; }
+juce::Component* DrumsDockZone::dragHandle (std::size_t n) noexcept { return n < groups_.size() ? &groups_[n]->grip_ : nullptr; }
+int DrumsDockZone::groupAt (juce::Point<int> point) const noexcept
+{
+    for (std::size_t n = 0; n < groups_.size(); ++n)
+        if (groups_[n]->getBounds().contains (point)) return static_cast<int> (n);
+    return -1;
+}
+juce::Rectangle<int> DrumsDockZone::groupBounds (std::size_t n) const noexcept
+{ return n < groups_.size() ? groups_[n]->getBounds() : juce::Rectangle<int>(); }
 } // namespace vox::drums

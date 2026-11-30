@@ -29,6 +29,7 @@ public:
     explicit DrumsWorkspace (DrumsProcessor&);
     ~DrumsWorkspace() override;
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -54,6 +55,8 @@ public:
     juce::Slider* sliderFor (const juce::String& id);
     juce::Button* buttonFor (const juce::String& id);
     void pollForTesting();
+    bool dockPreviewValidForTesting() const noexcept;
+    juce::Rectangle<int> dockPreviewForTesting() const noexcept;
     bool applyWorkspace (const layout::Document&, bool confirmedReset = false);
     bool moveDockPanel (layout::Byte, layout::Type, unsigned group = 0, bool newGroup = false);
     bool hideDockPanel (layout::Byte);
@@ -72,6 +75,7 @@ private:
     void showWorkspaceMenu();
     void showToolPanel (layout::Byte);
     void showDockMenu (layout::Type, unsigned, layout::Byte, juce::Component&);
+    void handlePanelDrag (layout::Byte, juce::Point<int>, bool);
     bool commitDockDocument (std::optional<layout::Document>);
     struct Impl;
     std::unique_ptr<Impl> impl_;

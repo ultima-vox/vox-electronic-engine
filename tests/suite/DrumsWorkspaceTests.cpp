@@ -1031,6 +1031,63 @@ void testFreshProductionWorkflows()
     p->editorBeingDeleted (editor.get()); editor.reset(); p->releaseResources(); pump();
 }
 
+void testDockDragPreview()
+{
+    using namespace vox::drums;
+    auto p = std::make_unique<DrumsProcessor>();
+    DrumsWorkspace ui (*p); ui.setSize (1440, 900); pump();
+    auto* grip = ui.dockZone (layout::Type::left).dragHandle (0);
+    auto& destination = ui.dockZone (layout::Type::right);
+    check (grip && destination.groupCount() > 0, "Rack has a drag grip and an existing destination group");
+    if (! grip || destination.groupCount() == 0) return;
+    const auto original = p->layoutState().document;
+    juce::MemoryBlock project; p->getStateInformation (project);
+    const auto music = p->patterns().encodeCurrent().data;
+    const auto kit = KitStore::encode (p->kitStore().snapshot()).data;
+    const juce::Point<float> start { 5.0f, 5.0f };
+    const auto mouse = [&] (juce::Point<float> at, bool down) {
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at,
+            down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(),
+            0, 0, 0, 0, 0, grip, grip, juce::Time::getCurrentTime(), start, juce::Time::getCurrentTime(), 1, false);
+    };
+    const auto capture = [&] (const juce::String& name) {
+        if (const auto* path = std::getenv ("VOX_WORKSPACE_SCREENSHOTS"))
+        {
+            juce::File directory (path); directory.createDirectory();
+            juce::FileOutputStream out (directory.getChildFile (name));
+            check (out.setPosition (0) && out.truncate().wasOk()
+                   && juce::PNGImageFormat().writeImageToStream (ui.createComponentSnapshot (ui.getLocalBounds()), out),
+                   "save native dock drag preview snapshot");
+        }
+    };
+    const auto invalidPoint = grip->getLocalPoint (&ui, juce::Point<int> { 720, 300 }).toFloat();
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (invalidPoint, true));
+    check (! ui.dockPreviewForTesting().isEmpty() && ! ui.dockPreviewValidForTesting(), "unsupported central drop shows rejected preview");
+    capture ("native-dock-rejected-1440x900.png");
+    grip->mouseUp (mouse (invalidPoint, false)); pump();
+    check (p->layoutState().document == original, "unsupported drop leaves layout untouched");
+    const auto target = destination.localPointToGlobal (destination.groupBounds (0).getCentre());
+    auto validPoint = grip->getLocalPoint (nullptr, target).toFloat();
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (validPoint, true));
+    check (ui.dockPreviewValidForTesting() && ! ui.dockPreviewForTesting().isEmpty(), "valid side drop shows target preview");
+    capture ("native-dock-preview-1440x900.png");
+    check (p->layoutState().document == original, "preview does not commit or edit music");
+    grip->mouseUp (mouse (validPoint, false));
+    p->setStateInformation (project.getData(), static_cast<int> (project.getSize())); pump();
+    check (p->layoutState().document == original && ui.dockPreviewForTesting().isEmpty(),
+           "host restore invalidates a pending drop and clears preview");
+    grip = ui.dockZone (layout::Type::left).dragHandle (0);
+    check (grip != nullptr, "restored Rack has a fresh drag handle");
+    if (! grip) return;
+    validPoint = grip->getLocalPoint (nullptr, destination.localPointToGlobal (destination.groupBounds (0).getCentre())).toFloat();
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (validPoint, true));
+    grip->mouseUp (mouse (validPoint, false)); pump();
+    check (ui.padHitButton (0).findParentComponentOfClass<DrumsDockZone>() == &ui.dockZone (layout::Type::right),
+           "dropping grip moves the existing Rack into the target group");
+    check (p->patterns().encodeCurrent().data == music && KitStore::encode (p->kitStore().snapshot()).data == kit,
+           "panel dragging leaves musical state and kit untouched");
+}
+
 void testNativeDocking()
 {
     using namespace vox::drums;
@@ -2201,6 +2258,7 @@ int main()
     testFactoryGeneratorSettings();
     testFreshProductionWorkflows();
     pump();
+    testDockDragPreview();
     testNativeDocking();
     pump();
     testResponsiveCentral();
