@@ -842,7 +842,11 @@ void testFreshProductionWorkflows()
                 mode->setValueNotifyingHost (mode->convertTo0to1 (1.0f)); // Internal
                 juce::AudioBuffer<float> rendered (p->getTotalNumOutputChannels(), 128);
                 float playbackPeak = 0.0f;
-                unsigned playedMask = 0;
+                unsigned playedMask = 0, generatedMask = 0;
+                for (int generatedLane = 0; generatedLane < padCount; ++generatedLane)
+                    for (int generatedStep = 0; generatedStep < 16; ++generatedStep)
+                        if (pattern->cell (generatedLane, 0, generatedStep).on)
+                            generatedMask |= 1u << generatedLane;
                 for (int frame = 0; frame < 96000; frame += 128)
                 {
                     head.position.setPpqPosition (static_cast<double> (frame) / 24000.0);
@@ -851,8 +855,8 @@ void testFreshProductionWorkflows()
                     playbackPeak = std::max (playbackPeak, rendered.getMagnitude (0, 0, rendered.getNumSamples()));
                     playedMask |= p->takeHitMask();
                 }
-                check (playedMask != 0 && playbackPeak > 1e-5f,
-                       "generated Pattern produces sequencer hits and audible output during host playback without MIDI input");
+                check ((playedMask & generatedMask) != 0 && playbackPeak > 1e-5f,
+                       "a generated Pattern lane produces a sequencer hit and audible output during host playback without MIDI input");
                 mode->setValueNotifyingHost (mode->convertTo0to1 (originalTransportMode));
             }
             p->setPlayHead (nullptr);
