@@ -1413,27 +1413,33 @@ void SongStrip::mouseDrag (const juce::MouseEvent& e)
 
 void SongStrip::paint (juce::Graphics& g)
 {
-    static const juce::Colour slots[slotCountForSong] = { juce::Colour (0xff4f8fd9), juce::Colour (0xffef805d), juce::Colour (0xff5fc98a),
-                                                         juce::Colour (0xffb07fe0), juce::Colour (0xffe0c050) };
+    static const juce::Colour slots[slotCountForSong] = { juce::Colour (0xffe1b172), juce::Colour (0xffc99080), juce::Colour (0xff80b9a8),
+                                                         juce::Colour (0xff94a7d2), juce::Colour (0xffb29acb) };
     g.setFont (vox::ui::typography::valueText());
     for (int bar = 0; bar < song_.length; ++bar)
     {
         auto r = barBounds (bar).reduced (1);
         const auto& b = song_.bars[static_cast<std::size_t> (bar)];
         juce::String text = juce::String (bar + 1);
-        juce::Colour fill = c::panel;
+        juce::Colour marker = visual::border;
         if (b.kind == SongBar::Kind::pattern)
         {
-            fill = slots[b.slot % slotCountForSong].withAlpha (b.variation != 0 ? 0.75f : 0.5f);
+            marker = slots[b.slot % slotCountForSong];
             text << " P" << (b.slot + 1) << (b.variation != 0 ? "B" : "A") << (b.patternBar + 1);
         }
         else if (b.kind == SongBar::Kind::unique)
         {
-            fill = c::textSecondary.withAlpha (0.45f);
+            marker = visual::muted;
             text << " U";
         }
-        g.setColour (fill);
-        g.fillRoundedRectangle (r.toFloat(), 2.0f);
+        const auto card = r.toFloat();
+        g.setColour (juce::Colour (0xff242a35)); g.fillRoundedRectangle (card, 3.0f);
+        g.setColour (visual::border); g.drawRoundedRectangle (card, 3.0f, 0.7f);
+        if (b.kind != SongBar::Kind::empty)
+        {
+            g.setColour (marker.withAlpha (b.variation != 0 ? 1.0f : 0.75f));
+            g.fillRoundedRectangle (card.getX() + 1, card.getY() + 3, 2.0f, std::max (0.0f, card.getHeight() - 6), 1.0f);
+        }
         if (song_.loopOn && bar >= song_.loopStart && bar < song_.loopStart + song_.loopLength)
         {
             g.setColour (accent_);
@@ -1445,7 +1451,7 @@ void SongStrip::paint (juce::Graphics& g)
             g.fillRoundedRectangle (barBounds (bar).reduced (1).toFloat(), 2.0f);
         }
         g.setColour (c::text);
-        g.drawText (text, barBounds (bar).reduced (3, 0), juce::Justification::centredLeft);
+        g.drawFittedText (text, barBounds (bar).reduced (5, 0), juce::Justification::centredLeft, 1, 0.7f);
         if (bar >= selFrom_ && bar < selFrom_ + selCount_)
         {
             g.setColour (accent_);
