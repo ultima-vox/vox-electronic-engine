@@ -6,6 +6,7 @@ Reference: approved workbench #160 at `e420d2c0fa95cebf4ec0ff0c4b359d9d35c28d93`
 | --- | --- |
 | 22 outer margin, 12 work-area gutters, 264/224 default dock widths | `workspace::arrange` and `layout::factory`; saved dock widths still take precedence |
 | Separate product actions and 47px transport surface | `SuiteEditor` opts Drums into its native product frame; `DrumsWorkspace` owns the product heading and actions, with a separate 46px transport surface |
+| Framed dock panels and approximately 40px dock headers | `DrumsDockZone::Group`; dock tabs use the Drums-specific look and keyboard-focus treatment |
 | 9px rack inset, 5px card gaps, 4 columns, face aspect 1.1, 17px commands | `DrumsWorkspace::resized` and `PadCell`; native command row 20px for targets |
 | Pattern selection in Step toolbar; transport fallback when Step is hidden | `DrumsWorkspace::resized` reparents the same host-bound selector into `PatternEditor`; no new parameter or copied state |
 | Step rows capped at 24px, 92px instrument column, 9px sheet inset and compact parameter lane | `PatternEditor::Grid` and `layoutGrid`; hit testing, ruler, cells and parameter lanes share the same musical time mapping |

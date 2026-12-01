@@ -2359,8 +2359,11 @@ int main (int argc, char** argv)
                     check (left.getX() == 22 && left.getWidth() == 264 && right.getWidth() == 224
                            && right.getRight() == 1418 && std::abs (left.getY() - 148) <= 6,
                            "#160 1440x900 workbench dock dimensions and vertical placement");
-                    check (ui->padHitButton (0).getWidth() >= 42 && ui->padHitButton (0).getHeight() >= 42,
-                           "production rack pad face has the #160 minimum strike target");
+                    auto& padFace = ui->padHitButton (0);
+                    const auto padBounds = ui->getLocalArea (&padFace, padFace.getLocalBounds());
+                    check (padFace.getWidth() >= 42 && padFace.getHeight() >= 42
+                           && std::abs (padBounds.getX() - 32) <= 3 && std::abs (padBounds.getY() - 235) <= 3,
+                           "#160 first rack strike face retains its position and minimum hit target");
                     const auto dialBounds = [&] (const char* name) {
                         auto* slider = ui->inspectorSlider (name);
                         return slider ? ui->getLocalArea (slider, slider->getLocalBounds()) : juce::Rectangle<int> {};

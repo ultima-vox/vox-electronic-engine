@@ -47,10 +47,24 @@ struct DrumsDockZone::Group final : juce::Component {
         viewport_.setViewedComponent (panel (panel_), false);
     }
     ~Group() override { viewport_.setViewedComponent (nullptr, false); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (juce::Colour (0xff1a1e26)); g.fillRoundedRectangle (bounds, 7.0f);
+        g.setColour (juce::Colour (0xff222731));
+        g.fillRect (getLocalBounds().removeFromTop (40).reduced (1));
+        g.setColour (juce::Colour (0xff343b48));
+        g.drawHorizontalLine (39, 1.0f, static_cast<float> (getWidth() - 1));
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        g.setColour (juce::Colour (0xff39414d));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 7.0f, 1.0f);
+    }
     void resized() override
     {
         auto area = getLocalBounds();
-        auto header = area.removeFromTop (26);
+        auto header = area.removeFromTop (40);
         actions_.setBounds (header.removeFromRight (26)); grip_.setBounds (header.removeFromLeft (20)); tabs_.setBounds (header);
         viewport_.setBounds (area);
         if (auto* panel = viewport_.getViewedComponent())

@@ -57,6 +57,32 @@ public:
         setColour (juce::TextEditor::backgroundColourId, visual::background);
         setColour (juce::ScrollBar::thumbColourId, juce::Colour (0xff6a7180));
     }
+    void drawTabButton (juce::TabBarButton& button, juce::Graphics& g, bool hover, bool down) override
+    {
+        if (button.getTabbedButtonBar().getName() != "Dock group tabs")
+        {
+            vox::ui::VoxLookAndFeel::drawTabButton (button, g, hover, down);
+            return;
+        }
+        auto bounds = button.getLocalBounds();
+        if (button.isFrontTab() && button.getTabbedButtonBar().getNumTabs() > 1)
+        {
+            g.setColour (juce::Colour (0xff343a46));
+            g.fillRoundedRectangle (bounds.toFloat().reduced (2.0f, 5.0f), 4.0f);
+        }
+        else if (hover || down)
+        {
+            g.setColour (juce::Colours::white.withAlpha (down ? 0.08f : 0.04f));
+            g.fillRoundedRectangle (bounds.toFloat().reduced (2.0f, 5.0f), 4.0f);
+        }
+        if (button.hasKeyboardFocus (true))
+        {
+            g.setColour (visual::accent); g.drawRoundedRectangle (bounds.toFloat().reduced (2.0f, 5.0f), 4.0f, 1.0f);
+        }
+        g.setColour (button.isFrontTab() ? visual::text : visual::muted);
+        g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+        g.drawFittedText (button.getButtonText(), bounds.reduced (5, 0), juce::Justification::centredLeft, 1);
+    }
     void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool hover, bool down) override
     {
         visual::surface (g, b.getLocalBounds().toFloat(), b.getToggleState(), hover, down, b.hasKeyboardFocus (true), b.isEnabled());

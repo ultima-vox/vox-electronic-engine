@@ -446,6 +446,11 @@ public:
             g.fillRoundedRectangle (bounds, 5.0f);
             g.setColour (visual::accent.withAlpha (isEnabled() ? 0.65f : 0.2f));
             g.drawRoundedRectangle (bounds, 5.0f, 1.0f);
+            if (hasKeyboardFocus (true))
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.9f));
+                g.drawRoundedRectangle (bounds.reduced (2.0f), 3.0f, 1.2f);
+            }
             g.setColour (visual::accent.withAlpha (isEnabled() ? 1.0f : 0.35f));
             g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
             g.drawFittedText (getButtonText(), getLocalBounds().reduced (9, 0), juce::Justification::centredLeft, 1);
@@ -585,7 +590,7 @@ public:
         g.fillAll (visual::panel);
         if (! stepMode_ && ! songMode_)
         {
-            auto card = getLocalBounds().reduced (8).withTrimmedTop (70).withHeight (200).toFloat();
+            auto card = getLocalBounds().reduced (8).withTrimmedTop (46).withHeight (200).toFloat();
             g.setColour (juce::Colour (0xff151820)); g.fillRoundedRectangle (card, 7.0f);
             g.setColour (juce::Colour (0xff343a46)); g.drawRoundedRectangle (card.reduced (0.5f), 7.0f, 1.0f);
         }
@@ -593,7 +598,7 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (8);
-        auto actions = r.removeFromTop (24);
+        auto actions = stepMode_ || songMode_ ? r.removeFromTop (24) : r.removeFromBottom (24);
         pin.setBounds (actions.removeFromRight (80));
         title.setBounds (actions);
         if (stepMode_ || songMode_)
