@@ -148,8 +148,8 @@ Document factory (Preset preset)
     if (count == 2) central.push_back (secondary);
     central.push_back (255);
     return { { { 1, { static_cast<Byte> (preset), 0 } },
-               { 3, { 4, 1, 0, 1, 232, 3, 0, 1, 1 } },
-               { 4, { 220, 0, 0, 1, 232, 3, 0, 1, 3 } },
+               { 3, { 8, 1, 0, 1, 232, 3, 0, 1, 1 } },
+               { 4, { 224, 0, 0, 1, 232, 3, 0, 1, 3 } },
                { 5, std::move (central) }, { 6, { mixer, 170, 0, 24, 1, 0 } },
                { 7, { 0 } }, { 8, { 1, 0 } }, { 9, { 0 } }, { 10, { 0 } }, { 11, { 0, 0, 0 } } } };
 }

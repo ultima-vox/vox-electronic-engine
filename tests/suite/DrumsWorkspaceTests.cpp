@@ -427,10 +427,10 @@ void test()
             juce::Time::getCurrentTime(), 1, false);
     };
     auto requested = ui->layout();
-    const float dividerX = static_cast<float> (requested.leftWidth + 2);
-    ui->mouseDown (dividerEvent ({ dividerX, 70.0f }, true));
-    ui->mouseDrag (dividerEvent ({ dividerX + 30.0f, 70.0f }, true));
-    ui->mouseUp (dividerEvent ({ dividerX + 30.0f, 70.0f }, false));
+    const float dividerX = static_cast<float> (requested.leftWidth + 24);
+    ui->mouseDown (dividerEvent ({ dividerX, 100.0f }, true));
+    ui->mouseDrag (dividerEvent ({ dividerX + 30.0f, 100.0f }, true));
+    ui->mouseUp (dividerEvent ({ dividerX + 30.0f, 100.0f }, false));
     check (ui->layout().leftWidth == requested.leftWidth + 32, "left dock divider writes bounded requested width");
     for (int tool = 1; tool < 5; ++tool)
     {
@@ -501,20 +501,20 @@ void testLayoutLifecycle()
     ui->applyWorkspace (layout::factory (layout::Preset::beatmaking));
     const auto beat = save();
     const auto event = [&] (float x, bool down) {
-        const juce::Point<float> at { x, 70 };
+        const juce::Point<float> at { x, 100 };
         return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at,
             down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(),
             0.0f, 0.0f, 0.0f, 0.0f, 0.0f, ui.get(), ui.get(), juce::Time::getCurrentTime(), at,
             juce::Time::getCurrentTime(), 1, false);
     };
-    ui->mouseDown (event (262, true)); ui->mouseDrag (event (295, true));
+    ui->mouseDown (event (288, true)); ui->mouseDrag (event (317, true));
     check (ui->layout().leftWidth == 295 && save() == beat, "save during divider drag uses the prior committed layout");
-    ui->mouseUp (event (295, false));
+    ui->mouseUp (event (317, false));
     check (save() != beat, "divider release commits layout");
-    ui->mouseDown (event (297, true)); ui->mouseDrag (event (315, true));
+    ui->mouseDown (event (319, true)); ui->mouseDrag (event (337, true));
     p->setStateInformation (beat.getData(), static_cast<int> (beat.getSize())); pump();
-    ui->mouseUp (event (315, false));
-    check (ui->layout().leftWidth == 260 && save() == beat, "restore cancels a divider drag; stale release cannot overwrite restored state");
+    ui->mouseUp (event (337, false));
+    check (ui->layout().leftWidth == 264 && save() == beat, "restore cancels a divider drag; stale release cannot overwrite restored state");
     p->setStateInformation (original.getData(), static_cast<int> (original.getSize()));
     ui.reset(); pump();
     ui = std::make_unique<DrumsWorkspace> (*p);
@@ -1181,6 +1181,9 @@ void testMixerAndFocus()
         const auto selected = ui.selection().pad();
         const auto& selection = ui.padSelectButton (0);
         const auto& audition = ui.padHitButton (0);
+        check (audition.getWidth() >= 42 && audition.getHeight() >= 42
+               && selection.getWidth() >= 20 && rackMute->getWidth() >= 12 && rackSolo->getWidth() >= 12,
+               "fresh #160 rack has near-square playable faces and separate legible command targets");
         check (! selection.getBounds().intersects (rackMute->getBounds()) && ! rackMute->getBounds().intersects (rackSolo->getBounds())
                && ! audition.getBounds().intersects (rackMute->getBounds()), "Rack select, audition and M/S have separate hit targets");
         ui.setListView (true);
@@ -1244,8 +1247,8 @@ void testMixerAndFocus()
             0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &ui, &ui, juce::Time::getCurrentTime(), at,
             juce::Time::getCurrentTime(), 1, false);
     };
-    const float dockDivider = static_cast<float> (ui.layout().leftWidth + 2);
-    ui.mouseDown (event ({ dockDivider, 70 }, true)); ui.mouseDrag (event ({ dockDivider + 32, 70 }, true)); ui.mouseUp (event ({ dockDivider + 32, 70 }, false));
+    const float dockDivider = static_cast<float> (ui.layout().leftWidth + 24);
+    ui.mouseDown (event ({ dockDivider, 100 }, true)); ui.mouseDrag (event ({ dockDivider + 32, 100 }, true)); ui.mouseUp (event ({ dockDivider + 32, 100 }, false));
     check (std::abs (ui.layout().ratio - 0.15f) < 0.0001f, "moving a dock divider does not rewrite a valid narrow split ratio");
     juce::MemoryBlock before; p->getStateInformation (before);
     ui.mouseDown (event ({ 500, 317 }, true)); ui.mouseDrag (event ({ 500, 290 }, true));

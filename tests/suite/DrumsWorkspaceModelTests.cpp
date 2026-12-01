@@ -42,6 +42,12 @@ int main()
                 check (boxes.primary.w >= 380 && boxes.primary.h >= 160, "primary editor remains usable");
                 check (boxes.left.w >= 160 && boxes.right.w >= 200, "docks keep readable minimum widths");
             }
+    const auto reference = arrange (1440, 800, Layout {});
+    check (reference.left.x == 22 && reference.left.w == 264 && reference.right.w == 224,
+           "fresh Beatmaking uses #160 margins and dock widths");
+    check (reference.primary.x - (reference.left.x + reference.left.w) == 12
+           && reference.right.x - (reference.primary.x + reference.primary.w) == 12,
+           "#160 panel gutters separate the workbench regions");
     Layout extreme;
     extreme.leftWidth = -100;
     extreme.rightWidth = 90000;

@@ -212,7 +212,7 @@ public:
     // Lanes shown: all 16 when each row gets at least 11 px, else a page
     // of 8 (the editor's lane page button).
     int rulerHeight() const { return owner_.parameterLanesEnabled_ ? 24 : 0; }
-    int gridHeight() const { return juce::jmax (88, getHeight() - rulerHeight() - static_cast<int> (owner_.parameterLanes_.size()) * 60); }
+    int gridHeight() const { return juce::jlimit (88, 16 * 24, getHeight() - rulerHeight() - static_cast<int> (owner_.parameterLanes_.size()) * 60); }
     int rows() const { return gridHeight() >= 16 * 11 ? padCount : padCount / 2; }
     int firstLane() const { return rows() == padCount ? 0 : owner_.lanePage_ * (padCount / 2); }
 

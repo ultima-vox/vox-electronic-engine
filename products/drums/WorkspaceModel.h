@@ -38,7 +38,7 @@ enum class Editor { step, song, sound, sample };
 enum class DockTool { inspector, generator, library, routing, diagnostics };
 
 struct Layout {
-    int leftWidth = 260, rightWidth = 220;
+    int leftWidth = 264, rightWidth = 224;
     bool leftVisible = true, rightVisible = true, leftRail = false, rightRail = false, centralVisible = true;
     int compactHeight = 170, expandedHeight = 280, maximized = 255;
     float ratio = 0.5f;
@@ -68,11 +68,14 @@ inline Regions arrange (int width, int height, Layout layout) noexcept
 {
     // The frame guarantees >=1040x600 content. Remain bounded during construction.
     if (width < 760 || height < 400) return { { 0, 0, width, height }, {}, {}, {}, {}, {} };
+    // #160 workbench: 22px outer inset and 12px panel gutters.
+    constexpr int margin = 22, gap = 12;
+    const int usableWidth = width - 2 * margin;
     int left = ! layout.leftVisible ? 0 : layout.leftRail ? 26 : std::clamp (layout.leftWidth, 196, 640);
     int right = ! layout.rightVisible ? 0 : layout.rightRail ? 26 : std::clamp (layout.rightWidth, 196, 640);
     const int leftMinimum = std::min (left, 196), rightMinimum = std::min (right, 196);
     const int extra = left + right - leftMinimum - rightMinimum;
-    const int budget = width - 392 - leftMinimum - rightMinimum;
+    const int budget = usableWidth - (380 + 2 * gap) - leftMinimum - rightMinimum;
     if (extra > budget && extra > 0)
     {
         const int first = std::max (0, budget) * (left - leftMinimum) / extra;
@@ -80,11 +83,12 @@ inline Regions arrange (int width, int height, Layout layout) noexcept
     }
     const int requestedMixer = layout.mixer == MixerSize::collapsed ? 28
         : layout.mixer == MixerSize::compact ? std::clamp (layout.compactHeight, 120, 220) : std::clamp (layout.expandedHeight, 280, 560);
-    const int mixer = std::min (requestedMixer, height - 212);
-    const int bodyHeight = height - 40 - mixer - 12;
-    Regions r { { 0, 0, width, 36 }, { 0, 40, left, bodyHeight },
-                { width - right, 40, right, bodyHeight }, { left + 6, 40, width - left - right - 12, bodyHeight },
-                {}, { 0, height - mixer, width, mixer } };
+    const int mixer = std::min (requestedMixer, height - 252);
+    const int bodyHeight = height - 80 - mixer - gap;
+    Regions r { { margin, 0, usableWidth, 76 }, { margin, 80, left, bodyHeight },
+                { width - margin - right, 80, right, bodyHeight },
+                { margin + left + gap, 80, usableWidth - left - right - 2 * gap, bodyHeight },
+                {}, { margin, height - mixer, usableWidth, mixer } };
     if (! layout.centralVisible) { r.primary = {}; return r; }
     if (layout.maximized == 1 && layout.split != Split::single) { r.secondary = r.primary; r.primary = {}; return r; }
     if (layout.maximized == 0) return r;

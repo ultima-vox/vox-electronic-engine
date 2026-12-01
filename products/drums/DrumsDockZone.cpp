@@ -54,8 +54,12 @@ struct DrumsDockZone::Group final : juce::Component {
         actions_.setBounds (header.removeFromRight (26)); grip_.setBounds (header.removeFromLeft (20)); tabs_.setBounds (header);
         viewport_.setBounds (area);
         if (auto* panel = viewport_.getViewedComponent())
-            panel->setSize (std::max (196, area.getWidth() - viewport_.getScrollBarThickness()),
-                            std::max (area.getHeight(), height_ (panel_)));
+        {
+            const int contentHeight = std::max (area.getHeight(), height_ (panel_));
+            const bool needsVerticalScroll = contentHeight > area.getHeight();
+            panel->setSize (std::max (196, area.getWidth() - (needsVerticalScroll ? viewport_.getScrollBarThickness() : 0)),
+                            contentHeight);
+        }
     }
     Grip grip_;
     Tabs tabs_;
