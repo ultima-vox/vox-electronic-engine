@@ -2361,6 +2361,15 @@ int main (int argc, char** argv)
                            "#160 1440x900 workbench dock dimensions and vertical placement");
                     check (ui->padHitButton (0).getWidth() >= 42 && ui->padHitButton (0).getHeight() >= 42,
                            "production rack pad face has the #160 minimum strike target");
+                    const auto dialBounds = [&] (const char* name) {
+                        auto* slider = ui->inspectorSlider (name);
+                        return slider ? ui->getLocalArea (slider, slider->getLocalBounds()) : juce::Rectangle<int> {};
+                    };
+                    const auto level = dialBounds ("level"), pan = dialBounds ("pan");
+                    const auto tune = dialBounds ("tune"), decay = dialBounds ("decay");
+                    check (! level.isEmpty() && level.getX() < pan.getX() && level.getY() == pan.getY()
+                           && tune.getX() < decay.getX() && tune.getY() == decay.getY() && tune.getY() > level.getY(),
+                           "#160 Inspector positions Level/Pan above Tune/Decay without changing bindings");
                     const auto firstCell = ui->getLocalArea (&ui->patternEditor(), ui->patternEditor().cellBounds (0, 0));
                     check (std::abs (firstCell.getX() - 400) <= 3 && std::abs (firstCell.getY() - 257) <= 5,
                            "#160 first step cell aligns after the instrument column and grouped ruler");

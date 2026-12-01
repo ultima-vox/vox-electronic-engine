@@ -437,6 +437,20 @@ public:
         int pad_ = -1, note_ = -1;
         juce::String name_;
     };
+    class OpenSoundButton final : public juce::TextButton {
+    public:
+        void paintButton (juce::Graphics& g, bool hover, bool down) override
+        {
+            auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+            g.setColour (visual::accent.withAlpha (isEnabled() ? (down ? 0.30f : hover ? 0.20f : 0.12f) : 0.05f));
+            g.fillRoundedRectangle (bounds, 5.0f);
+            g.setColour (visual::accent.withAlpha (isEnabled() ? 0.65f : 0.2f));
+            g.drawRoundedRectangle (bounds, 5.0f, 1.0f);
+            g.setColour (visual::accent.withAlpha (isEnabled() ? 1.0f : 0.35f));
+            g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            g.drawFittedText (getButtonText(), getLocalBounds().reduced (9, 0), juce::Justification::centredLeft, 1);
+        }
+    };
     explicit Inspector (DrumsProcessor& p) : processor_ (p), stepControls_ (p)
     {
         addChildComponent (stepControls_);
@@ -450,7 +464,7 @@ public:
         quickHeading.setFont (juce::FontOptions (10.0f));
         quickHeading.setColour (juce::Label::textColourId, visual::muted);
         addAndMakeVisible (openSound);
-        openSound.setButtonText ("Open Sound"); openSound.setTooltip ("Open Sound Editor for this Inspector's pad");
+        openSound.setButtonText ("Open Sound Editor"); openSound.setTooltip ("Open Sound Editor for this Inspector's pad");
         for (auto* combo : { &model, &note, &output }) addAndMakeVisible (*combo);
         for (int i = 0; i < kit::modelCount; ++i) model.addItem (modelName (static_cast<kit::Model> (i)), i + 1);
         for (int i = 0; i < 128; ++i) note.addItem ("Note " + juce::String (i), i + 1);
@@ -595,11 +609,14 @@ public:
         if (stepMode_) { stepControls_.setBounds (r); return; }
         identity.setBounds (r.removeFromTop (46));
         quickHeading.setBounds (r.removeFromTop (24).reduced (8, 0));
+        // #160 quick controls: Level/Pan above Tune/Decay. The parameter
+        // attachments retain their original identities and values.
+        static constexpr std::array<std::size_t, 4> order { 0, 3, 1, 2 };
         for (int row = 0; row < 2; ++row)
         {
             auto cells = r.removeFromTop (getHeight() >= 328 ? 86 : 76);
-            knobs[static_cast<std::size_t> (row * 2)].control->setBounds (cells.removeFromLeft (cells.getWidth() / 2));
-            knobs[static_cast<std::size_t> (row * 2 + 1)].control->setBounds (cells);
+            knobs[order[static_cast<std::size_t> (row * 2)]].control->setBounds (cells.removeFromLeft (cells.getWidth() / 2));
+            knobs[order[static_cast<std::size_t> (row * 2 + 1)]].control->setBounds (cells);
         }
         auto buttons = r.removeFromTop (26);
         mute.setBounds (buttons.removeFromLeft (buttons.getWidth() / 2)); solo.setBounds (buttons);
@@ -615,7 +632,7 @@ public:
     juce::Label title, quickHeading;
     Identity identity;
     juce::ToggleButton pin, mute, solo;
-    juce::TextButton openSound;
+    OpenSoundButton openSound;
     juce::ComboBox model, note, output;
 private:
     void songVisible (bool visible) { for (auto* component : std::initializer_list<juce::Component*> { &songDescription_, &editSource_, &editBar_ }) component->setVisible (visible); }

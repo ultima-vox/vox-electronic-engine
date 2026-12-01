@@ -9,7 +9,7 @@ Reference: approved workbench #160 at `e420d2c0fa95cebf4ec0ff0c4b359d9d35c28d93`
 | 9px rack inset, 5px card gaps, 4 columns, face aspect 1.1, 17px commands | `DrumsWorkspace::resized` and `PadCell`; native command row 20px for targets |
 | Pattern selection in Step toolbar; transport fallback when Step is hidden | `DrumsWorkspace::resized` reparents the same host-bound selector into `PatternEditor`; no new parameter or copied state |
 | Step rows capped at 24px, 92px instrument column, 9px sheet inset and compact parameter lane | `PatternEditor::Grid` and `layoutGrid`; hit testing, ruler, cells and parameter lanes share the same musical time mapping |
-| Inspector identity, Quick Controls, route and action | `Inspector`; values and meter data come from processor state |
+| Inspector identity, Level/Pan above Tune/Decay, route and primary Sound Editor action | `Inspector`; its original parameter attachments retain their identities, and values and meter data come from processor state |
 
 This mapping is implementation guidance, not visual acceptance. Compare the production editor against the approved workbench at equivalent logical sizes and document unresolved differences before requesting review.
 
