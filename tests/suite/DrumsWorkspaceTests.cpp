@@ -2262,7 +2262,7 @@ void testParameterLanes()
            "bipolar micro lane uses canonical percent-to-ticks quantisation");
     // Header/ruler clicks are presentation, never a hidden musical edit.
     const auto beforeHeader = save();
-    const auto header = point (0, 0, true).translated (0, -8);
+    const auto header = juce::Point<float> { 2.0f, point (0, 0, true).y + 4.0f };
     grid->mouseDown (event (header, header, true)); grid->mouseUp (event (header, header, false));
     check (save() == beforeHeader, "lane header never edits musical values");
     grid->mouseDown (event (point (0, 0, true), origin, true));
@@ -2356,6 +2356,9 @@ int main (int argc, char** argv)
                            "#160 1440x900 workbench dock dimensions and vertical placement");
                     check (ui->padHitButton (0).getWidth() >= 42 && ui->padHitButton (0).getHeight() >= 42,
                            "production rack pad face has the #160 minimum strike target");
+                    const auto firstCell = ui->getLocalArea (&ui->patternEditor(), ui->patternEditor().cellBounds (0, 0));
+                    check (std::abs (firstCell.getX() - 400) <= 3 && std::abs (firstCell.getY() - 257) <= 5,
+                           "#160 first step cell aligns after the instrument column and grouped ruler");
                 }
                 if (const auto* destination = std::getenv ("VOX_WORKSPACE_SCREENSHOTS"))
                 {
@@ -2365,6 +2368,38 @@ int main (int argc, char** argv)
                            "write production editor smoke snapshot");
                 }
             }
+            editor->setSize (1440, 900); ui->selectPad (2); ui->pinInspector (true); ui->selectPad (0); ui->pollForTesting(); pump();
+            check (ui->selection().pad() == 0 && ui->selection().inspectorPad() == 2 && ui->selection().pinned(),
+                   "production editor shows independently pinned and selected pads");
+            const auto captureState = [&] (const juce::String& name) {
+                if (const auto* destination = std::getenv ("VOX_WORKSPACE_SCREENSHOTS"))
+                {
+                    juce::File directory (destination); directory.createDirectory();
+                    juce::FileOutputStream stream (directory.getChildFile (name));
+                    check (stream.openedOk() && juce::PNGImageFormat().writeImageToStream (editor->createComponentSnapshot (editor->getLocalBounds()), stream),
+                           "write production editor state snapshot");
+                }
+            };
+            captureState ("production-pinned-1440x900.png");
+            auto* grip = ui->dockZone (layout::Type::left).dragHandle (0);
+            auto& destination = ui->dockZone (layout::Type::right);
+            if (grip && destination.groupCount() > 0)
+            {
+                const juce::Point<float> start { 5.0f, 5.0f };
+                const auto mouse = [&] (juce::Point<float> at, bool down) {
+                    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at,
+                        down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(),
+                        0, 0, 0, 0, 0, grip, grip, juce::Time::getCurrentTime(), start, juce::Time::getCurrentTime(), 1, false);
+                };
+                const auto target = destination.localPointToGlobal (destination.groupBounds (0).getCentre());
+                const auto point = grip->getLocalPoint (nullptr, target).toFloat();
+                grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (point, true));
+                check (ui->dockPreviewValidForTesting() && ! ui->dockPreviewForTesting().isEmpty(),
+                       "production editor exposes a valid dock drag preview");
+                captureState ("production-drag-1440x900.png");
+                grip->mouseUp (mouse (point, false)); pump();
+            }
+            else check (false, "production editor has dock handles for drag preview");
         }
         processor->editorBeingDeleted (editor.get()); editor.reset(); processor->releaseResources(); processor.reset(); pump();
         std::printf ("Production visual smoke: %d failures\n", failures);

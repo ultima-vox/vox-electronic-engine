@@ -15,7 +15,8 @@ namespace {
 namespace c = vox::ui::tokens::colour;
 namespace sp = vox::ui::tokens::spacing;
 
-constexpr int nameWidth = 70;
+constexpr int nameWidth = 92;
+constexpr int parameterLaneHeight = 40;
 
 } // namespace
 
@@ -212,7 +213,7 @@ public:
     // Lanes shown: all 16 when each row gets at least 11 px, else a page
     // of 8 (the editor's lane page button).
     int rulerHeight() const { return owner_.parameterLanesEnabled_ ? 24 : 0; }
-    int gridHeight() const { return juce::jlimit (88, 16 * 24, getHeight() - rulerHeight() - static_cast<int> (owner_.parameterLanes_.size()) * 60); }
+    int gridHeight() const { return juce::jlimit (88, 16 * 24, getHeight() - rulerHeight() - static_cast<int> (owner_.parameterLanes_.size()) * parameterLaneHeight); }
     int rows() const { return gridHeight() >= 16 * 11 ? padCount : padCount / 2; }
     int firstLane() const { return rows() == padCount ? 0 : owner_.lanePage_ * (padCount / 2); }
 
@@ -348,8 +349,8 @@ public:
         if (lane >= owner_.parameterLanes_.size()) return {};
         const auto area = timeArea (owner_.lane_, step);
         if (area.isEmpty()) return {};
-        return area.withY (static_cast<float> (rulerHeight() + gridHeight() + static_cast<int> (lane) * 60 + 16))
-                   .withHeight (44.0f).getSmallestIntegerContainer();
+        return area.withY (static_cast<float> (rulerHeight() + gridHeight() + static_cast<int> (lane) * parameterLaneHeight))
+                   .withHeight (static_cast<float> (parameterLaneHeight)).getSmallestIntegerContainer();
     }
     void cancelGesture()
     {
@@ -360,9 +361,9 @@ public:
     void mouseDown (const juce::MouseEvent& e) override
     {
         cancelGesture(); owner_.update();
-        const auto index = (e.y - rulerHeight() - gridHeight()) / 60;
+        const auto index = (e.y - rulerHeight() - gridHeight()) / parameterLaneHeight;
         if (e.y >= rulerHeight() + gridHeight() && index >= 0 && index < static_cast<int> (owner_.parameterLanes_.size())
-            && e.y >= rulerHeight() + gridHeight() + index * 60 + 16)
+            && e.x >= nameWidth)
         {
             editingLane_ = true; laneIndex_ = static_cast<unsigned> (index);
             pad_ = owner_.lane_; bar_ = owner_.bar_; slot_ = owner_.slot_; song_ = owner_.songBar_; variation_ = owner_.variation();
@@ -388,27 +389,39 @@ private:
         if (! owner_.parameterLanesEnabled_) return;
         const auto t = owner_.shown_.timing (owner_.lane_, owner_.bar_);
         g.setFont (vox::ui::typography::valueText().withHeight (10.0f));
+        g.setColour (juce::Colour (0xff252a34));
+        g.fillRect (0, 0, getWidth(), rulerHeight());
+        g.setColour (c::textMuted);
+        g.drawText ("Instrument", juce::Rectangle<int> { 7, 0, nameWidth - 10, rulerHeight() }, juce::Justification::centredLeft);
         for (int step = 0; step < cellCount (t); ++step)
         {
             const auto area = timeArea (owner_.lane_, step);
-            g.setColour (c::textMuted);
+            int beat = 0, withinBeat = 0;
+            const bool startsBeat = locate (t, step, beat, withinBeat) && withinBeat == 0;
+            g.setColour (startsBeat ? juce::Colour (0xff505867) : juce::Colour (0xff343b48));
             g.drawVerticalLine (juce::roundToInt (area.getX()), 0.0f, static_cast<float> (rulerHeight()));
             if (area.getWidth() >= 20.0f)
-                g.drawText (juce::String (step + 1), juce::Rectangle<int> { juce::roundToInt (area.getX()) + 2, 0,
-                              juce::roundToInt (area.getWidth()) - 2, rulerHeight() }, juce::Justification::centredLeft);
+            {
+                g.setColour (startsBeat ? c::text : c::textMuted);
+                g.drawText (juce::String (step + 1).paddedLeft ('0', 2), juce::Rectangle<int> { juce::roundToInt (area.getX()) + 1, 0,
+                              juce::roundToInt (area.getWidth()) - 2, rulerHeight() }, juce::Justification::centred);
+            }
         }
         for (unsigned row = 0; row < owner_.parameterLanes_.size(); ++row)
         {
             const int kind = owner_.parameterLanes_[row];
             const auto first = parameterCell (row, 0);
             g.setColour (c::textSecondary);
-            g.drawText (juce::String (parameterNames[kind]) + " / Pad " + juce::String (owner_.lane_ + 1),
-                        juce::Rectangle<int> { 2, first.getY() - 16, getWidth() - 4, 16 }, juce::Justification::centredLeft);
+            g.drawFittedText (juce::String (parameterNames[kind]),
+                              juce::Rectangle<int> { 7, first.getY(), nameWidth - 10, parameterLaneHeight },
+                              juce::Justification::centredLeft, 1);
             for (int step = 0; step < cellCount (t); ++step)
             {
                 const auto& value = stepCell (owner_.shown_, owner_.lane_, owner_.bar_, step);
                 auto area = parameterCell (row, step).toFloat().reduced (0.5f);
-                g.setColour (c::control); g.fillRect (area);
+                g.setColour (juce::Colour (0xff171b22)); g.fillRoundedRectangle (area, 2.0f);
+                g.setColour (juce::Colour (0xff3b4350)); g.drawRoundedRectangle (area, 2.0f, 0.6f);
+                area = area.reduced (juce::jmin (4.0f, area.getWidth() * 0.1f), 2.0f);
                 const float v = static_cast<float> (parameterValue (kind, value, stepCellTicks (owner_.shown_, owner_.lane_, owner_.bar_, step)));
                 g.setColour (owner_.accent_.withAlpha (value.on ? 0.85f : 0.25f));
                 const float amount = kind == 0 ? v / 127.0f : kind == 1 ? v / 100.0f : kind == 2 ? v / 8.0f : v / 100.0f;
@@ -1315,7 +1328,7 @@ void PatternEditor::resized()
         for (auto* button : { swap_.get(), copyB_.get(), undo_.get(), redo_.get() })
             button->setBounds (actions.removeFromLeft (56).reduced (1));
         midi_->setBounds (actions.removeFromLeft (70).reduced (1));
-        area.removeFromBottom (sp::xs); layoutGrid (area); refreshControls();
+        area.removeFromBottom (sp::xs); layoutGrid (area.reduced (9, 0)); refreshControls();
         return;
     }
     // Top: bar selector, grid size, bar actions, position.
@@ -1347,7 +1360,7 @@ void PatternEditor::resized()
     for (auto* b : { redo_.get(), undo_.get(), copyB_.get(), swap_.get() })
         b->setBounds (bottom.removeFromRight (56).withSizeKeepingCentre (54, 30));
     area.removeFromBottom (sp::xs);
-    layoutGrid (area);
+    layoutGrid (area.reduced (9, 0));
     refreshControls();   // the lane page button depends on the grid height
 }
 
@@ -1363,7 +1376,7 @@ void PatternEditor::layoutGrid (juce::Rectangle<int> area)
     gridViewport_.setVisible (true); gridViewport_.setBounds (area);
     int cells = 1;
     for (int lane = 0; lane < padCount; ++lane) cells = std::max (cells, cellCount (shown_.timing (lane, bar_)));
-    const int minimumHeight = 88 + (parameterLanesEnabled_ ? 24 : 0) + static_cast<int> (parameterLanes_.size()) * 60;
+    const int minimumHeight = 88 + (parameterLanesEnabled_ ? 24 : 0) + static_cast<int> (parameterLanes_.size()) * parameterLaneHeight;
     const int barWidth = parameterLanesEnabled_ ? gridViewport_.getScrollBarThickness() : 0;
     const int width = std::max (area.getWidth() - barWidth, nameWidth + cells * 10);
     grid_->setSize (width, std::max (minimumHeight, area.getHeight() - (width > area.getWidth() - barWidth ? gridViewport_.getScrollBarThickness() : 0)));
