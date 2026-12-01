@@ -1,0 +1,7 @@
+# Native component evidence (work in progress)
+
+Native captures and raw logs are from Linux Debug build of commit `ea8731735488dc2182787fe9320ceb4b51debeab`, before the subsequent OVER-meter changes. `production-1440x900.png` is the actual JUCE production editor. `native-pad-*` are snapshots of the same production rack: selected is its ordinary state; hover, pressed, and disabled are test-fixture states; mute/solo are set through actual host parameter attachments. List is the actual rack list mode. These do not establish the real missing-sample state.
+
+The 1440×900 reference is the browser rendering of the approved #160 prototype at `e420d2c0fa95cebf4ec0ff0c4b359d9d35c28d93`; the pad-rack crop is from that image. Its prototype content is illustrative and differs from the native kit. This comparison is not visual sign-off.
+
+Build target: `cmake --build /workspace/vox-beat-build --target suite_drums_workspace_tests -j2`; tests under Xvfb 1920×1200 with Openbox: `VOX_WORKSPACE_SCREENSHOTS=... suite_drums_workspace_tests --production-visual-smoke` and `suite_drums_workspace_tests`. Both exited 0 with zero reported test failures, but smoke logged 707 JUCE assertions and full suite logged 22,562 assertions (including three leak-detector assertions); neither is a clean GUI pass. Raw logs are retained, and `queue-stack.txt` records the previously captured first queue overflow stack. No Windows claim.

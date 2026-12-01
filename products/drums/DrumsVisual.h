@@ -15,6 +15,16 @@ inline const juce::Colour accent { 0xffffc474 };
 inline const juce::Colour text { 0xffe8ebf1 };
 inline const juce::Colour muted { 0xffa4adbb };
 
+// UI-side latch for the measured floating-point peak, not a clip detector.
+class OverLatch {
+public:
+    void observe (float peak) noexcept { if (peak > 1.0f) over_ = true; }
+    void reset() noexcept { over_ = false; }
+    bool isOver() const noexcept { return over_; }
+private:
+    bool over_ = false;
+};
+
 // #160 design-system controls: neutral, active/segmented, primary and danger.
 // This is paint policy only; dimensions and JUCE input handling are untouched.
 inline void surface (juce::Graphics& g, juce::Rectangle<float> r, bool selected,

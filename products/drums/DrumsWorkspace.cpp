@@ -72,17 +72,41 @@ struct Knob {
     }
 };
 
-class Peak final : public juce::Component {
+class Peak final : public juce::Component, public juce::SettableTooltipClient {
 public:
-    explicit Peak (juce::Colour accent) : accent_ (accent) {}
-    void push (float value) { value_ = std::max (value, value_ * 0.78f); repaint(); }
+    explicit Peak (juce::Colour) { setWantsKeyboardFocus (true); updateDescription(); }
+    void setMeasurement (juce::String description) { measurement_ = std::move (description); updateDescription(); }
+    void push (float value) { const bool wasOver = over_.isOver(); over_.observe (value); if (wasOver != over_.isOver()) updateDescription(); value_ = std::max (value, value_ * 0.78f); repaint(); }
+    void mouseDown (const juce::MouseEvent&) override { resetOver(); }
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::returnKey || key == juce::KeyPress::spaceKey) { resetOver(); return true; }
+        return false;
+    }
     void paint (juce::Graphics& g) override
     {
         const float normalized = value_ > 0.0f ? juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (value_) + 60.0f) / 60.0f) : 0.0f;
         visual::meter (g, getLocalBounds().toFloat(), normalized, true);
+        if (over_.isOver())
+        {
+            g.setColour (juce::Colour (0xffff645a));
+            const auto marker = getLocalBounds().removeFromTop (juce::jmin (8, getHeight()));
+            g.fillRect (marker);
+            g.setColour (juce::Colours::black);
+            g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
+            g.drawText ("!", marker, juce::Justification::centred);
+        }
     }
 private:
-    juce::Colour accent_;
+    void updateDescription()
+    {
+        const auto description = measurement_ + juce::String (over_.isOver() ? ": OVER 0 dBFS (peak, not confirmed clipping). " : ": no latched OVER 0 dBFS. ")
+                               + "Click or press Enter to reset warning.";
+        setName (description); setTooltip (description);
+    }
+    void resetOver() { over_.reset(); updateDescription(); repaint(); }
+    visual::OverLatch over_;
+    juce::String measurement_ { "Measured peak" };
     float value_ = 0.0f;
 };
 
@@ -713,6 +737,7 @@ public:
     MixerStrip (DrumsProcessor& p, int pad) : processor_ (p), pad_ (pad), peak_ (juce::Colour (0xff83c7a8))
     {
         const auto id = juce::String (padPrefix (pad));
+        peak_.setMeasurement ("Pad " + juce::String (pad + 1) + " post-fader peak");
         addAndMakeVisible (title_); addAndMakeVisible (output_); addAndMakeVisible (level_); addAndMakeVisible (levelReadback_);
         levelReadback_.setJustificationType (juce::Justification::centred);
         levelReadback_.setFont (juce::FontOptions (9.0f));
@@ -784,6 +809,8 @@ struct DrumsWorkspace::Impl {
           mainLeft (juce::Colour (0xff83c7a8)), mainRight (juce::Colour (0xff83c7a8))
     {
         owner.setLookAndFeel (&lookAndFeel);
+        mainLeft.setMeasurement ("Main left peak after returns");
+        mainRight.setMeasurement ("Main right peak after returns");
         for (auto* component : std::initializer_list<juce::Component*> { &leftDock, &rightDock, &top, &list, &pin,
                  &workspaceMenu, &generatorShortcut, &presetsShortcut, &maximise, &split, &mixerSize, &mixerView, &mixerBank, &mode, &pattern, &primary, &secondary, &mixerTitle, &editorHeader, &mixerViewport, &mainLeft, &mainRight })
             owner.addAndMakeVisible (*component);

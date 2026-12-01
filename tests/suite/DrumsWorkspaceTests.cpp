@@ -1,4 +1,5 @@
 #include "DrumsWorkspace.h"
+#include "DrumsVisual.h"
 #include "DrumsDockZone.h"
 #include "DrumsPages.h"
 #include "PatternEditor.h"
@@ -1199,6 +1200,16 @@ void testResponsiveCentral()
 
 void testMixerAndFocus()
 {
+    vox::drums::visual::OverLatch warning;
+    warning.observe (1.0f);
+    check (! warning.isOver(), "0 dBFS is not over range");
+    warning.observe (1.001f);
+    warning.observe (0.0f);
+    check (warning.isOver(), "OVER 0 dBFS remains latched after the signal falls");
+    warning.reset();
+    check (! warning.isOver(), "OVER 0 dBFS can be reset");
+    warning.observe (1.001f);
+    check (warning.isOver(), "a new over-range peak relatches the warning");
     using namespace vox::drums;
     auto p = std::make_unique<DrumsProcessor>();
     DrumsWorkspace ui (*p); ui.setSize (1040, 600);
