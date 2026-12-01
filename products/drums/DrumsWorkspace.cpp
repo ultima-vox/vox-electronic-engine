@@ -78,11 +78,8 @@ public:
     void push (float value) { value_ = std::max (value, value_ * 0.78f); repaint(); }
     void paint (juce::Graphics& g) override
     {
-        auto r = getLocalBounds().toFloat();
-        g.setColour (c::graph); g.fillRect (r);
         const float normalized = value_ > 0.0f ? juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (value_) + 60.0f) / 60.0f) : 0.0f;
-        g.setColour (value_ > 1.0f ? juce::Colours::orangered : accent_);
-        g.fillRect (r.removeFromBottom (r.getHeight() * normalized));
+        visual::meter (g, getLocalBounds().toFloat(), normalized, true);
     }
 private:
     juce::Colour accent_;
@@ -105,9 +102,7 @@ public:
         g.drawText ("PAD PEAK", text.removeFromTop (12), juce::Justification::centredLeft);
         const float db = juce::Decibels::gainToDecibels (peak_, -60.0f);
         auto bar = text.removeFromTop (5).toFloat();
-        g.setColour (juce::Colour (0xff303641)); g.fillRoundedRectangle (bar, 2.0f);
-        g.setColour (juce::Colour (0xff83c7a8));
-        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f)), 2.0f);
+        visual::meter (g, bar, juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f), false);
         g.setColour (visual::muted);
         g.drawFittedText (name_ + "  " + (peak_ > 0.000001f ? juce::String (db, 1) + " dB" : juce::String ("-inf dB")),
                           text, juce::Justification::centredLeft, 1);
@@ -119,15 +114,41 @@ private:
 
 class PadCell final : public juce::Component {
 public:
-    class Select final : public juce::TextButton {
+    // #160 pad commands share one card surface; the buttons remain separate
+    // JUCE targets and retain their existing parameter attachments.
+    class PadCommand : public juce::TextButton {
     public:
-        void paintButton (juce::Graphics& g, bool over, bool down) override
+        juce::Colour trackColour { visual::accent };
+        bool selectCommand = false, drawSeparator = true;
+        PadCommand() { setClickingTogglesState (true); }
+        void paintButton (juce::Graphics& g, bool hover, bool down) override
         {
-            visual::surface (g, getLocalBounds().toFloat(), getToggleState(), over, down, hasKeyboardFocus (true), isEnabled());
-            g.setColour ((getToggleState() ? visual::accent : visual::muted).withAlpha (isEnabled() ? 1.0f : 0.4f));
-            g.setFont (juce::FontOptions (getWidth() < 28 ? 8.0f : 9.0f));
-            g.drawFittedText ("SEL", getLocalBounds().reduced (1, 0), juce::Justification::centred, 1, 0.6f);
+            auto bounds = getLocalBounds().toFloat();
+            const float alpha = isEnabled() ? 1.0f : 0.4f;
+            if (getToggleState()) { g.setColour (trackColour.withAlpha (0.15f * alpha)); g.fillRect (bounds); }
+            else if (hover || down) { g.setColour (juce::Colour (0xff303643).withAlpha (alpha)); g.fillRect (bounds); }
+            if (drawSeparator) { g.setColour (juce::Colour (0xff303540).withAlpha (alpha)); g.drawVerticalLine (getWidth() - 1, 0, static_cast<float> (getHeight())); }
+            if (hasKeyboardFocus (true)) { g.setColour (visual::accent); g.drawRect (bounds.reduced (1.0f), 1.0f); }
+            g.setColour ((getToggleState() ? trackColour : visual::muted).withAlpha (alpha));
+            g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
+            auto text = getLocalBounds().reduced (1, 0);
+            if (selectCommand && getWidth() >= 22)
+            {
+                auto mark = text.removeFromLeft (7).toFloat();
+                if (getToggleState())
+                {
+                    juce::Path check; check.startNewSubPath (mark.getX() + 1, mark.getCentreY());
+                    check.lineTo (mark.getX() + 3, mark.getCentreY() + 2); check.lineTo (mark.getRight() - 1, mark.getCentreY() - 2);
+                    g.strokePath (check, juce::PathStrokeType (1.0f));
+                }
+                else g.drawEllipse (mark.getCentreX() - 1.5f, mark.getCentreY() - 1.5f, 3.0f, 3.0f, 0.7f);
+            }
+            g.drawFittedText (getButtonText(), text, juce::Justification::centred, 1, 0.6f);
         }
+    };
+    class Select final : public PadCommand {
+    public:
+        Select() { selectCommand = true; setClickingTogglesState (false); }
     };
     class CompactToggle final : public juce::TextButton {
     public:
@@ -147,45 +168,57 @@ public:
         int number = 0, midiNote = 0;
         juce::String name;
         float activity = 0;
+        juce::Colour trackColour { visual::accent };
+        bool muted = false;
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
-            const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
-            const bool selected = getToggleState();
+            auto bounds = getLocalBounds().toFloat();
             const float alpha = isEnabled() ? 1.0f : 0.4f;
-            g.setColour (juce::Colours::black.withAlpha (0.65f * alpha));
-            g.fillRoundedRectangle (bounds.translated (0, 2), 5.0f);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff555b66).withAlpha (alpha), bounds.getTopLeft(),
-                                                    juce::Colour (0xff15171e).withAlpha (alpha), bounds.getBottomRight(), false));
-            g.fillRoundedRectangle (bounds, 5.0f);
-            const auto rubber = bounds.reduced (2.5f).translated (0, down ? 1.0f : 0.0f);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (over ? 0xff434955 : 0xff333944).withAlpha (alpha), rubber.getTopLeft(),
-                                                    juce::Colour (down ? 0xff10171d : 0xff1b1e26).withAlpha (alpha), rubber.getBottomRight(), false));
-            g.fillRoundedRectangle (rubber, 4.0f);
-            g.setColour (juce::Colours::white.withAlpha ((down ? 0.03f : 0.13f) * alpha));
-            g.drawHorizontalLine (juce::roundToInt (rubber.getY() + 1), rubber.getX() + 3, rubber.getRight() - 3);
-            // Activity is the real hit mask, not a simulated level or velocity.
-            g.setColour (visual::accent.withAlpha (activity * 0.2f)); g.fillRoundedRectangle (rubber, 4.0f);
-            g.setColour (selected ? juce::Colour (0xffff9b5e) : juce::Colour (0xff53606b));
-            g.drawRoundedRectangle (bounds, 5.0f, selected ? 1.6f : 0.8f);
-            if (hasKeyboardFocus (true)) { g.setColour (c::accent); g.drawRoundedRectangle (rubber.reduced (2), 3, 1.5f); }
+            const auto upper = muted ? juce::Colour (0xff262a32) : juce::Colour (over ? 0xff464b55 : 0xff3a3e47);
+            const auto lower = muted ? juce::Colour (0xff262a32) : juce::Colour (over ? 0xff333943 : 0xff292e38);
+            g.setGradientFill (juce::ColourGradient (upper.withAlpha (alpha), bounds.getTopLeft(), lower.withAlpha (alpha), bounds.getBottomRight(), true));
+            g.fillRect (bounds);
+            if (down || activity > 0.01f)
+            {
+                g.setColour (trackColour.withAlpha ((down ? 0.15f : activity * 0.12f) * alpha)); g.fillRect (bounds);
+            }
+            g.setColour (juce::Colours::white.withAlpha (0.12f * alpha));
+            g.drawHorizontalLine (0, 0, static_cast<float> (getWidth()));
+            g.setColour (juce::Colour (0xff0f1219).withAlpha (alpha));
+            g.drawHorizontalLine (getHeight() - 1, 0, static_cast<float> (getWidth()));
+            if (hasKeyboardFocus (true)) { g.setColour (visual::accent); g.drawRect (bounds.reduced (1.0f), 1.0f); }
+            static constexpr const char* notes[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            const auto note = juce::String (notes[juce::jlimit (0, 11, midiNote % 12)]) + juce::String (midiNote / 12 - 2);
+            auto text = getLocalBounds().reduced (4, 3);
+            g.setColour (juce::Colour (0xffbdc3cc).withAlpha (alpha)); g.setFont (juce::FontOptions (8.0f));
             if (list)
             {
-                g.setColour (visual::text); g.setFont (vox::ui::typography::valueText());
-                g.drawFittedText (getButtonText(), getLocalBounds().reduced (4), juce::Justification::centredLeft, 1);
+                g.drawText (juce::String (number).paddedLeft ('0', 2), text.removeFromLeft (19), juce::Justification::centredLeft);
+                auto noteArea = text.removeFromRight (30); g.drawFittedText (note, noteArea, juce::Justification::centredRight, 1);
+                g.setColour ((muted ? visual::muted : visual::text).withAlpha (alpha)); g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+                g.drawFittedText (name, text, juce::Justification::centredLeft, 1);
             }
             else
             {
-                auto textArea = getLocalBounds().reduced (5, 4);
-                g.setColour (visual::muted); g.setFont (juce::FontOptions (9.0f));
-                g.drawText (juce::String (number).paddedLeft ('0', 2), textArea.removeFromTop (11), juce::Justification::centredLeft);
-                g.drawText (juce::String (midiNote), textArea.removeFromBottom (11), juce::Justification::centredLeft);
-                g.setColour (visual::text); g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
-                g.drawFittedText (name, textArea, juce::Justification::centredLeft, 1, 0.7f);
+                auto first = text.removeFromTop (10);
+                g.drawText (juce::String (number).paddedLeft ('0', 2), first, juce::Justification::centredLeft);
+                // A fixed track-colour marker is not a fabricated level; real hits brighten it.
+                g.setColour (trackColour.withAlpha ((getToggleState() || activity > 0.01f ? 1.0f : 0.6f) * alpha));
+                g.fillRoundedRectangle (static_cast<float> (getWidth() - 12), 6.0f, 7.0f, 3.0f, 1.5f);
+                g.setColour (juce::Colour (0xffbdc3cc).withAlpha (alpha)); g.setFont (juce::FontOptions (8.0f));
+                g.drawText (note, text.removeFromBottom (10), juce::Justification::centredLeft);
+                g.setColour ((muted ? visual::muted : visual::text).withAlpha (alpha)); g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+                g.drawFittedText (name, text, juce::Justification::centredLeft, 1, 0.7f);
             }
         }
     };
     PadCell (DrumsProcessor& p, int index) : processor_ (p), pad_ (index), peak_ (juce::Colour (0xff83c7a8))
     {
+        static const juce::Colour colours[] { juce::Colour (0xffffc474), juce::Colour (0xffd49b8b), juce::Colour (0xffd49b8b),
+            juce::Colour (0xff82bcae), juce::Colour (0xff82bcae), juce::Colour (0xff97a8d3), juce::Colour (0xffc79586), juce::Colour (0xff82bcae) };
+        const auto colour = colours[static_cast<unsigned> (pad_) < 8 ? static_cast<unsigned> (pad_) : 7u].interpolatedWith (juce::Colour (0xffb49ace), pad_ >= 8 ? 1.0f : 0.0f);
+        hit.trackColour = select.trackColour = mute.trackColour = solo.trackColour = colour;
+        solo.drawSeparator = false;
         select.setButtonText ("SEL");
         select.setTooltip ("Select pad; does not play audio");
         hit.setTooltip ("Audition at velocity 110; does not change selection");
@@ -196,7 +229,7 @@ public:
         const auto id = juce::String (padPrefix (pad_));
         muteAttachment_ = std::make_unique<ButtonAttachment> (p.state(), id + ".mute", mute);
         soloAttachment_ = std::make_unique<ButtonAttachment> (p.state(), id + ".solo", solo);
-        addAndMakeVisible (select); addAndMakeVisible (hit); addAndMakeVisible (peak_);
+        addAndMakeVisible (select); addAndMakeVisible (hit); addChildComponent (peak_);
         peak_.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (mute); addAndMakeVisible (solo);
     }
@@ -207,16 +240,18 @@ public:
         refreshLabel();
         peak_.push (peak);
         active_ = hitNow ? 1.0f : active_ * 0.72f;
-        hit.activity = active_; hit.repaint();
+        hit.activity = active_; hit.muted = mute.getToggleState(); hit.repaint();
         repaint();
     }
     void paint (juce::Graphics& g) override
     {
-        const auto bounds = getLocalBounds().toFloat();
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff303641), bounds.getTopLeft(),
-                                                juce::Colour (0xff171a21), bounds.getBottomRight(), false));
-        g.fillRoundedRectangle (bounds, 5.0f);
-        if (active_ > 0.1f) { g.setColour (visual::accent.withAlpha (active_ * 0.12f)); g.fillRoundedRectangle (bounds, 5.0f); }
+        g.setColour (juce::Colour (0xff161920));
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), 6.0f);
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        g.setColour (select.getToggleState() ? hit.trackColour : juce::Colour (0xff3e444e));
+        g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 6.0f, 1.0f);
     }
     void resized() override
     {
@@ -240,7 +275,7 @@ public:
     }
     bool list = false;
     Select select;
-    CompactToggle mute, solo;
+    PadCommand mute, solo;
     Face hit;
 private:
     void refreshLabel()

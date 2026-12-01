@@ -2425,6 +2425,37 @@ int main (int argc, char** argv)
                            "write production editor smoke snapshot");
                 }
             }
+            // Component evidence comes from the live production Rack, not a
+            // second mock component. Forced hover/down/disabled are fixture
+            // states; mute/solo use the actual host parameter attachments.
+            if (const auto* destination = std::getenv ("VOX_WORKSPACE_SCREENSHOTS"))
+            {
+                editor->setSize (1440, 900); pump();
+                auto& face = ui->padHitButton (0);
+                auto* card = face.getParentComponent();
+                auto* rack = card ? card->getParentComponent() : nullptr;
+                const auto captureRack = [&] (const juce::String& name) {
+                    if (! rack) { check (false, "production Rack component exists for evidence"); return; }
+                    juce::File directory (destination); directory.createDirectory();
+                    juce::FileOutputStream stream (directory.getChildFile (name));
+                    check (stream.openedOk() && juce::PNGImageFormat().writeImageToStream (rack->createComponentSnapshot (rack->getLocalBounds()), stream),
+                           "capture production pad components");
+                };
+                captureRack ("native-pad-grid-selected.png");
+                face.setState (juce::Button::buttonOver); captureRack ("native-pad-grid-hover.png");
+                face.setState (juce::Button::buttonDown); captureRack ("native-pad-grid-pressed.png");
+                face.setState (juce::Button::buttonNormal);
+                auto* mute = processor->state().getParameter ("drm.p01.mute");
+                auto* solo = processor->state().getParameter ("drm.p01.solo");
+                if (mute && solo)
+                {
+                    mute->setValueNotifyingHost (1.0f); solo->setValueNotifyingHost (1.0f); pump(); ui->pollForTesting();
+                    captureRack ("native-pad-grid-muted-solo.png");
+                    mute->setValueNotifyingHost (0.0f); solo->setValueNotifyingHost (0.0f); pump(); ui->pollForTesting();
+                }
+                face.setEnabled (false); captureRack ("native-pad-grid-disabled.png"); face.setEnabled (true);
+                ui->setListView (true); captureRack ("native-pad-list.png"); ui->setListView (false);
+            }
             auto* patternSelector = ui->hostCombo (patternParameterId);
             check (patternSelector && ui->patternEditor().isParentOf (patternSelector),
                    "pattern selector is inside the Step toolbar in the production editor");

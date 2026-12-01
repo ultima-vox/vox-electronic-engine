@@ -15,20 +15,36 @@ inline const juce::Colour accent { 0xffffc474 };
 inline const juce::Colour text { 0xffe8ebf1 };
 inline const juce::Colour muted { 0xffa4adbb };
 
+// #160 design-system controls: neutral, active/segmented, primary and danger.
+// This is paint policy only; dimensions and JUCE input handling are untouched.
 inline void surface (juce::Graphics& g, juce::Rectangle<float> r, bool selected,
                      bool hover, bool down, bool focus, bool enabled)
 {
     r = r.reduced (0.5f);
-    const float opacity = enabled ? 1.0f : 0.38f;
-    const auto top = selected ? juce::Colour (0xff443b30) : juce::Colour (hover ? 0xff343b47 : 0xff2a303a);
-    const auto bottom = selected ? juce::Colour (0xff292622) : juce::Colour (0xff191d25);
-    g.setGradientFill (juce::ColourGradient (top.withAlpha (opacity), r.getTopLeft(),
-                                            bottom.withAlpha (opacity), r.getBottomLeft(), false));
-    g.fillRoundedRectangle (r, 5.0f);
-    if (! down) { g.setColour (juce::Colours::white.withAlpha (0.055f * opacity)); g.drawHorizontalLine (juce::roundToInt (r.getY() + 1), r.getX() + 4, r.getRight() - 4); }
-    g.setColour ((focus ? accent.brighter (0.2f) : selected ? accent.withAlpha (0.75f) : hover ? border.brighter (0.4f) : border).withAlpha (opacity));
-    g.drawRoundedRectangle (r, 5.0f, focus ? 1.5f : 0.8f);
+    const float opacity = enabled ? 1.0f : 0.4f;
+    const auto fill = selected ? juce::Colour (0xff3b3024) : juce::Colour (down ? 0xff1a1e26 : hover ? 0xff2c313b : 0xff242832);
+    g.setColour (fill.withAlpha (opacity)); g.fillRoundedRectangle (r, 5.0f);
+    g.setColour ((focus ? accent : selected ? juce::Colour (0xff9a7548) : hover ? juce::Colour (0xff515965) : juce::Colour (0xff3e444e)).withAlpha (opacity));
+    g.drawRoundedRectangle (r, 5.0f, focus ? 1.5f : 1.0f);
 }
+inline void meter (juce::Graphics& g, juce::Rectangle<float> bounds, float normalized, bool vertical)
+{
+    g.setColour (juce::Colour (0xff10141a)); g.fillRoundedRectangle (bounds, 2.0f);
+    auto area = bounds.reduced (1.0f);
+    const int count = 16;
+    const float length = vertical ? area.getHeight() : area.getWidth();
+    const float unit = length / static_cast<float> (count);
+    const int lit = juce::jlimit (0, count, juce::roundToInt (normalized * count));
+    for (int n = 0; n < count; ++n)
+    {
+        auto segment = vertical ? juce::Rectangle<float> (area.getX(), area.getBottom() - (n + 1) * unit, area.getWidth(), juce::jmax (0.3f, unit - 0.6f))
+                                : juce::Rectangle<float> (area.getX() + n * unit, area.getY(), juce::jmax (0.3f, unit - 0.8f), area.getHeight());
+        const auto unlit = n >= 14 ? juce::Colour (0xff433438) : n >= 11 ? juce::Colour (0xff3b3a38) : juce::Colour (0xff303944);
+        const auto active = n >= 14 ? juce::Colour (0xfff38b7a) : n >= 11 ? juce::Colour (0xffedc376) : juce::Colour (0xff81cba2);
+        g.setColour (n < lit ? active : unlit); g.fillRoundedRectangle (segment, 0.5f);
+    }
+}
+
 } // namespace visual
 
 class DrumsButton : public vox::ui::VoxButton {
@@ -37,9 +53,20 @@ public:
     void paintButton (juce::Graphics& g, bool hover, bool down) override
     {
         const auto type = getType();
-        const bool selected = type == Type::Primary || (type == Type::Toggle && getToggleState());
-        visual::surface (g, getLocalBounds().toFloat(), selected, hover, down, hasKeyboardFocus (true), isEnabled());
-        const auto text = type == Type::Danger ? juce::Colour (0xffff9292) : selected ? visual::accent : visual::text;
+        const bool selected = type == Type::Toggle && getToggleState();
+        const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
+        if (type == Type::Primary || type == Type::Danger)
+        {
+            const float alpha = isEnabled() ? 1.0f : 0.4f;
+            const auto background = type == Type::Primary ? (hover ? visual::accent.brighter (0.15f) : visual::accent)
+                                                            : juce::Colour (hover ? 0xff432833 : 0xff2b2029);
+            g.setColour (background.withAlpha (alpha)); g.fillRoundedRectangle (bounds, 5.0f);
+            g.setColour ((type == Type::Primary ? visual::accent : juce::Colour (0xff69424a)).withAlpha (alpha));
+            g.drawRoundedRectangle (bounds, 5.0f, 1.0f);
+            if (hasKeyboardFocus (true)) { g.setColour (juce::Colours::white); g.drawRoundedRectangle (bounds.reduced (2), 3, 1); }
+        }
+        else visual::surface (g, bounds, selected, hover, down, hasKeyboardFocus (true), isEnabled());
+        const auto text = type == Type::Danger ? juce::Colour (0xffff9292) : type == Type::Primary ? juce::Colour (0xff19150f) : selected ? visual::accent : visual::text;
         g.setColour (text.withAlpha (isEnabled() ? 1.0f : 0.4f));
         g.setFont (juce::FontOptions (juce::jlimit (10.0f, 12.0f, getHeight() * 0.42f)));
         g.drawFittedText (getButtonText(), getLocalBounds().reduced (4, 0), juce::Justification::centred, 1, 0.8f);
