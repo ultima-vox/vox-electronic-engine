@@ -669,8 +669,9 @@ public:
         pan_.bind (*this, p, id + ".pan", "Pan");
         send1_.bind (*this, p, id + ".send1", "Send 1"); send2_.bind (*this, p, id + ".send2", "Send 2");
     }
-    void update (float peak, std::uint32_t outputs)
+    void update (float peak, std::uint32_t outputs, bool selected)
     {
+        if (selected_ != selected) { selected_ = selected; repaint(); }
         peak_.push (peak);
         levelReadback_.setText (level_.getTextFromValue (level_.getValue()), juce::dontSendNotification);
         const auto pad = processor_.kitStore().pad (pad_);
@@ -684,7 +685,8 @@ public:
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xff272c35), bounds.getTopLeft(),
                                                 juce::Colour (0xff1a1d25), bounds.getBottomRight(), false));
         g.fillRoundedRectangle (bounds, 5.0f);
-        g.setColour (juce::Colour (0xff3b4350)); g.drawRoundedRectangle (bounds, 5.0f, 0.8f);
+        g.setColour (selected_ ? visual::accent : juce::Colour (0xff3b4350));
+        g.drawRoundedRectangle (bounds, 5.0f, selected_ ? 1.2f : 0.8f);
         g.setColour (juce::Colours::white.withAlpha (0.10f));
         g.drawHorizontalLine (1, bounds.getX() + 4, bounds.getRight() - 4);
     }
@@ -707,6 +709,7 @@ public:
 private:
     DrumsProcessor& processor_;
     int pad_;
+    bool selected_ = false;
     juce::Label title_, output_, levelReadback_;
     DrumsFader level_;
     PadCell::CompactToggle mute_, solo_;
@@ -1739,7 +1742,7 @@ void DrumsWorkspace::timerCallback()
         const auto n = static_cast<std::size_t> (pad);
         i.telemetry.pads[n] = i.processor.takePadMeter (pad);
         i.pads[n]->update (i.selection.pad() == pad, i.telemetry.pads[n], (i.telemetry.hits & (1u << pad)) != 0);
-        i.strips[n]->update (i.telemetry.pads[n], i.telemetry.outputs);
+        i.strips[n]->update (i.telemetry.pads[n], i.telemetry.outputs, i.selection.pad() == pad);
     }
     for (int ch = 0; ch < 2; ++ch) i.telemetry.main[static_cast<std::size_t> (ch)] = i.processor.takeMainMeter (ch);
     i.mainLeft.push (i.telemetry.main[0]); i.mainRight.push (i.telemetry.main[1]);
@@ -1853,6 +1856,8 @@ void DrumsWorkspace::resized()
         button.setToggleState (static_cast<int> (i.layout.mixer) == n, juce::dontSendNotification);
     }
     const bool pads = i.mixerView.getSelectedId() == 1;
+    // Pad banks use the segmented controls; Returns can still scroll horizontally.
+    i.mixerViewport.setScrollBarsShown (false, ! pads);
     for (int n = 1; n >= 0; --n)
     {
         auto& button = i.mixerBanks[static_cast<std::size_t> (n)];
@@ -1880,7 +1885,7 @@ void DrumsWorkspace::resized()
     const int oldStripWidth = i.mixerStripWidth;
     const int oldViewX = i.mixerViewport.getViewPositionX();
     i.mixerStripWidth = std::max (84, (mixer.getWidth() + 7) / 8);
-    i.mixerContent.setSize (16 * i.mixerStripWidth, std::max (0, mixer.getHeight() - i.mixerViewport.getScrollBarThickness()));
+    i.mixerContent.setSize (16 * i.mixerStripWidth, std::max (0, mixer.getHeight() - (pads ? 0 : i.mixerViewport.getScrollBarThickness())));
     for (int pad = 0; pad < 16; ++pad)
         i.strips[static_cast<std::size_t> (pad)]->setBounds (pad * i.mixerStripWidth, 0, i.mixerStripWidth, i.mixerContent.getHeight());
     if (mixerPage == &i.mixerContent && oldStripWidth != i.mixerStripWidth && oldStripWidth > 0)

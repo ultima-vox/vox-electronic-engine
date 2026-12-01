@@ -1298,6 +1298,8 @@ void testMixerAndFocus()
         auto* viewport = firstLevel ? firstLevel->findParentComponentOfClass<juce::Viewport>() : nullptr;
         if (viewport && firstLevel && ninthLevel)
         {
+            check (! viewport->isHorizontalScrollBarShown(),
+                   "pad banks use segmented controls without an unnecessary horizontal scrollbar");
             const auto first = viewport->getViewedComponent()->getLocalArea (firstLevel, firstLevel->getLocalBounds());
             const auto ninth = viewport->getViewedComponent()->getLocalArea (ninthLevel, ninthLevel->getLocalBounds());
             check (viewport->getViewArea().intersects (first) && ! viewport->getViewArea().intersects (ninth),
