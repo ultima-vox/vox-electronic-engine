@@ -2258,15 +2258,20 @@ void testParameterLanes()
                "a stale project epoch cannot change generator lane locks");
         check (! p->toggleGeneratorLaneLock (-1, p->patternEpoch()) && ! p->toggleGeneratorLaneLock (16, p->patternEpoch())
                && p->generator().laneLocks == oldLaneLocks, "invalid generator lane indices are rejected without changing locks");
-        const juce::Point<float> laneLock { 88.0f, cell.y };
-        grid->mouseDown (event (laneLock, laneLock, true)); grid->mouseUp (event (laneLock, laneLock, false));
+        auto* laneLock = steps.laneLockButton (2);
+        check (laneLock && laneLock->isVisible() && laneLock->getWantsKeyboardFocus()
+               && laneLock->getName().isNotEmpty(), "lane lock is an individually named keyboard-focusable control");
+        if (laneLock) press (*laneLock);
         check (p->generator().laneLocks == static_cast<std::uint16_t> (oldLaneLocks ^ (1u << 2)),
                "lane lock control updates the existing generator settings");
-        p->patternHistory().undo (p->patterns());
-        check (p->generator().laneLocks == oldLaneLocks, "Undo restores the generator lane locks");
-        p->patternHistory().redo (p->patterns());
-        check (p->generator().laneLocks == static_cast<std::uint16_t> (oldLaneLocks ^ (1u << 2)),
-               "Redo restores the generator lane lock");
+        p->patternHistory().undo (p->patterns()); ui.pollForTesting();
+        check (p->generator().laneLocks == oldLaneLocks && laneLock
+               && laneLock->getToggleState() == ((oldLaneLocks & (1u << 2)) != 0),
+               "Undo restores generator lane locks and their accessible toggle state");
+        p->patternHistory().redo (p->patterns()); ui.pollForTesting();
+        check (p->generator().laneLocks == static_cast<std::uint16_t> (oldLaneLocks ^ (1u << 2))
+               && laneLock && laneLock->getToggleState() != ((oldLaneLocks & (1u << 2)) != 0),
+               "Redo restores the generator lane lock and its accessible toggle state");
         p->patternHistory().undo (p->patterns());
         lockMode->setToggleState (false, juce::dontSendNotification); press (*lockMode);
         p->patternHistory().clear();

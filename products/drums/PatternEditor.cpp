@@ -208,7 +208,65 @@ bool editSteps (DrumsProcessor& p, const StepTarget& target, StepField field, do
 // The step grid of the shown bar.
 class PatternEditor::Grid final : public juce::Component {
 public:
-    explicit Grid (PatternEditor& owner) : owner_ (owner) { setName ("pattern grid"); }
+    class LaneLockButton final : public juce::Button {
+    public:
+        explicit LaneLockButton (int lane) : juce::Button ("Generator lane " + juce::String (lane + 1) + " lock")
+        {
+            setClickingTogglesState (true);
+            setTooltip ("Protect this lane from the generator");
+        }
+        void paintButton (juce::Graphics& g, bool hover, bool down) override
+        {
+            auto icon = getLocalBounds().toFloat().withSizeKeepingCentre (9.0f, 11.0f);
+            g.setColour (getToggleState() ? juce::Colour (0xffffc474) : c::textMuted);
+            if (hover || down) g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 3.0f);
+            g.drawRoundedRectangle (icon.withY (icon.getY() + 5.0f).withHeight (6.0f), 1.0f, 1.0f);
+            juce::Path shackle;
+            const float shift = getToggleState() ? 0.0f : 2.0f;
+            shackle.addCentredArc (icon.getCentreX() + shift, icon.getY() + 5.0f, 3.0f, 4.0f, 0.0f,
+                                   juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, true);
+            g.strokePath (shackle, juce::PathStrokeType (1.0f));
+            if (hasKeyboardFocus (true))
+                g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
+        }
+    };
+    explicit Grid (PatternEditor& owner) : owner_ (owner)
+    {
+        setName ("pattern grid");
+        for (int lane = 0; lane < padCount; ++lane)
+        {
+            auto& button = laneLocks_[static_cast<std::size_t> (lane)];
+            button = std::make_unique<LaneLockButton> (lane);
+            button->onClick = [this, lane] {
+                owner_.processor_.toggleGeneratorLaneLock (lane, owner_.epoch_);
+                syncLockButtons(); repaint();
+            };
+            addChildComponent (*button);
+        }
+    }
+    void resized() override { syncLockButtons(); }
+    juce::Button* laneLockButton (int lane) const noexcept
+    {
+        return lane >= 0 && lane < padCount ? laneLocks_[static_cast<std::size_t> (lane)].get() : nullptr;
+    }
+    void syncLockButtons()
+    {
+        const auto mask = owner_.processor_.generator().laneLocks;
+        for (int lane = 0; lane < padCount; ++lane)
+        {
+            auto& button = *laneLocks_[static_cast<std::size_t> (lane)];
+            const int row = lane - firstLane();
+            const bool visible = owner_.editLocks_ && row >= 0 && row < rows() && getWidth() > 0 && getHeight() > 0;
+            button.setVisible (visible);
+            button.setToggleState ((mask & (1u << lane)) != 0, juce::dontSendNotification);
+            if (visible)
+            {
+                const int top = rulerHeight() + gridHeight() * row / rows();
+                const int bottom = rulerHeight() + gridHeight() * (row + 1) / rows();
+                button.setBounds (nameWidth - 16, top, 16, bottom - top);
+            }
+        }
+    }
 
     // Lanes shown: all 16 when each row gets at least 11 px, else a page
     // of 8 (the editor's lane page button).
@@ -263,7 +321,6 @@ public:
     {
         const auto& p = owner_.shown_;
         const auto kit = owner_.processor_.kitStore().snapshot();
-        const auto generator = owner_.processor_.generator();
         static const juce::Colour laneColours[] { juce::Colour (0xffdcb076), juce::Colour (0xffcd9788),
             juce::Colour (0xffcd9788), juce::Colour (0xff82bcae), juce::Colour (0xff82bcae),
             juce::Colour (0xff97a8d3), juce::Colour (0xffc79586), juce::Colour (0xff82bcae),
@@ -283,21 +340,9 @@ public:
             g.setColour (laneColours[lane].withAlpha (laneOn ? 1.0f : 0.35f));
             g.fillEllipse (identity.getX() + 6.0f, identity.getCentreY() - 2.5f, 5.0f, 5.0f);
             g.setColour (lane == owner_.lane_ ? c::text : (laneOn ? c::textSecondary : c::textMuted));
-            const bool laneLocked = (generator.laneLocks & (1u << lane)) != 0;
             const auto label = identity.withTrimmedLeft (15.0f).withTrimmedRight (owner_.editLocks_ ? 15.0f : 0.0f);
             g.drawFittedText (juce::String (lane + 1) + " " + modelName (kit.pads[static_cast<std::size_t> (lane)].model),
                               label.getSmallestIntegerContainer(), juce::Justification::centredLeft, 1);
-            if (owner_.editLocks_)
-            {
-                g.setColour (laneLocked ? juce::Colour (0xffffc474) : c::textMuted);
-                auto icon = identity.removeFromRight (14).withSizeKeepingCentre (9.0f, 11.0f);
-                g.drawRoundedRectangle (icon.withY (icon.getY() + 5.0f).withHeight (6.0f), 1.0f, 1.0f);
-                juce::Path shackle;
-                const float shift = laneLocked ? 0.0f : 2.0f;
-                shackle.addCentredArc (icon.getCentreX() + shift, icon.getY() + 5.0f, 3.0f, 4.0f, 0.0f,
-                                       juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, true);
-                g.strokePath (shackle, juce::PathStrokeType (1.0f));
-            }
             const auto t = p.timing (lane, owner_.bar_);
             int s = 0;
             for (int beat = 0; beat < t.beats(); ++beat)
@@ -387,13 +432,6 @@ public:
             owner_.gesture_ = true; owner_.lastKey_.clear(); editLane (e.getPosition()); return;
         }
         int lane = 0, step = 0;
-        if (owner_.editLocks_ && e.x >= nameWidth - 16 && e.x < nameWidth
-            && e.y >= rulerHeight() && e.y < rulerHeight() + gridHeight())
-        {
-            lane = firstLane() + (e.y - rulerHeight()) * rows() / gridHeight();
-            if (owner_.processor_.toggleGeneratorLaneLock (lane, owner_.epoch_)) repaint();
-            return;
-        }
         if (! hit (e.getPosition(), lane, step))
             return;
         if (owner_.editLocks_)
@@ -497,6 +535,7 @@ private:
         expectedGeneration_ = owner_.processor_.patterns().generation();
     }
     PatternEditor& owner_;
+    std::array<std::unique_ptr<LaneLockButton>, padCount> laneLocks_;
     bool editingLane_ = false;
     unsigned laneIndex_ = 0;
     int pad_ = 0, bar_ = 0, slot_ = 0, song_ = -1, kind_ = 0, variation_ = 0;
@@ -553,12 +592,13 @@ PatternEditor::PatternEditor (DrumsProcessor& processor, juce::Colour accent) : 
     button (lanes_, "1-8", "Show lanes 1-8 or 9-16 (when the editor is too small for all 16)");
     lanes_->onClick = [this] {
         lanePage_ = 1 - lanePage_;
+        grid_->syncLockButtons();
         refreshControls();
         repaint();
     };
     button (lockMode_, "Locks", "Edit generator protection: click a step or lane", vox::ui::VoxButton::Type::Toggle);
     lockMode_->setClickingTogglesState (true);
-    lockMode_->onClick = [this] { editLocks_ = lockMode_->getToggleState(); grid_->repaint(); };
+    lockMode_->onClick = [this] { editLocks_ = lockMode_->getToggleState(); grid_->syncLockButtons(); grid_->repaint(); };
     lockMode_->setVisible (false);
     button (dup_, "Dup", "Copy this bar to the next bar");
     dup_->onClick = [this] {
@@ -929,6 +969,7 @@ void PatternEditor::update (bool repaintIfChanged)
         playBar_ = playBar;
         changed = true;
     }
+    grid_->syncLockButtons();
     if (changed)
     {
         if (getWidth() > 0) resized();
@@ -1036,6 +1077,8 @@ void PatternEditor::clickCell (int lane, int step)
         setStepOn (c, ! c.on);
     });
 }
+
+juce::Button* PatternEditor::laneLockButton (int lane) const noexcept { return grid_->laneLockButton (lane); }
 
 juce::Rectangle<int> PatternEditor::cellBounds (int lane, int step) const
 {

@@ -116,6 +116,7 @@ public:
     juce::Rectangle<int> parameterCellBounds (unsigned lane, int step) const;
     void clickCell (int lane, int step);              // as a mouse click on the cell
     juce::Rectangle<int> cellBounds (int lane, int step) const;
+    juce::Button* laneLockButton (int lane) const noexcept;
     juce::Slider* inspector (const juce::String& name);   // "velocity", "probability", "ratchet", "micro"
     juce::Button* accentToggle();
     juce::Button* button (const juce::String& name);      // "dup", "clear", "swap", "copyB", "seed", "undo", "redo", "midi", "lanes"
