@@ -1348,13 +1348,24 @@ void DrumsWorkspace::handlePanelDrag (layout::Byte panel, juce::Point<int> scree
         for (const auto side : { layout::Type::left, layout::Type::right })
         {
             auto& zone = side == layout::Type::left ? i.leftDock : i.rightDock;
-            if (! zone.isVisible() || ! zone.getBounds().contains (point)) continue;
+            const auto regions = workspace::arrange (getWidth(), getHeight(), i.layout);
+            auto target = zone.getBounds();
+            const bool hidden = ! zone.isVisible();
+            if (hidden)
+            {
+                const auto body = side == layout::Type::left ? regions.left : regions.right;
+                target = { side == layout::Type::left ? 0 : getWidth() - 26, body.y, 26, body.h };
+            }
+            if (! target.contains (point)) continue;
             const auto local = zone.getLocalPoint (this, point);
-            const auto group = zone.groupAt (local);
+            const auto group = hidden ? 0 : zone.groupAt (local);
             if (group < 0) break;
-            i.panelDragCandidate = layout::movePanel (snapshot.document, panel, side, static_cast<unsigned> (group), false);
+            const bool newGroup = ! hidden && zone.groupCount() > 0 && local.y >= zone.getHeight() - 22;
+            i.panelDragCandidate = layout::movePanel (snapshot.document, panel, side, static_cast<unsigned> (group), newGroup);
             i.panelDragValid = i.panelDragCandidate.has_value();
-            i.panelDragPreview = zone.groupBounds (static_cast<std::size_t> (group)).translated (zone.getX(), zone.getY()).reduced (2);
+            i.panelDragPreview = hidden ? target.reduced (1)
+                : newGroup ? target.removeFromBottom (22).reduced (2)
+                : zone.groupBounds (static_cast<std::size_t> (group)).translated (zone.getX(), zone.getY()).reduced (2);
             break;
         }
     repaint();

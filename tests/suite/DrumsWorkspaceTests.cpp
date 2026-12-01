@@ -1072,7 +1072,10 @@ void testDockDragPreview()
     check (ui.dockPreviewValidForTesting() && ! ui.dockPreviewForTesting().isEmpty(), "valid side drop shows target preview");
     capture ("native-dock-preview-1440x900.png");
     check (p->layoutState().document == original, "preview does not commit or edit music");
-    grip->mouseUp (mouse (validPoint, false));
+    check (grip->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "Escape cancels an active panel drag");
+    grip->mouseUp (mouse (validPoint, false)); pump();
+    check (p->layoutState().document == original && ui.dockPreviewForTesting().isEmpty(), "Escape clears preview without moving the panel");
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (validPoint, true)); grip->mouseUp (mouse (validPoint, false));
     p->setStateInformation (project.getData(), static_cast<int> (project.getSize())); pump();
     check (p->layoutState().document == original && ui.dockPreviewForTesting().isEmpty(),
            "host restore invalidates a pending drop and clears preview");
@@ -1086,6 +1089,32 @@ void testDockDragPreview()
            "dropping grip moves the existing Rack into the target group");
     check (p->patterns().encodeCurrent().data == music && KitStore::encode (p->kitStore().snapshot()).data == kit,
            "panel dragging leaves musical state and kit untouched");
+    grip = ui.dockZone (layout::Type::right).dragHandle (0);
+    check (grip && ! ui.layout().leftVisible, "Rack is movable from its new group and its former side is hidden");
+    if (! grip) return;
+    const auto hiddenPoint = grip->getLocalPoint (&ui, juce::Point<int> { 10, 300 }).toFloat();
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (hiddenPoint, true));
+    check (ui.dockPreviewValidForTesting(), "hidden side edge is an accepted drop target");
+    grip->mouseUp (mouse (hiddenPoint, false)); pump();
+    check (ui.layout().leftVisible && ui.padHitButton (0).findParentComponentOfClass<DrumsDockZone>() == &ui.dockZone (layout::Type::left),
+           "dropping at the hidden edge restores the Rack side");
+    check (ui.setDockRail (layout::Type::right, true), "right dock can be collapsed before a drop");
+    grip = ui.dockZone (layout::Type::left).dragHandle (0);
+    if (! grip) { check (false, "Rack grip remains available"); return; }
+    const auto railPoint = grip->getLocalPoint (nullptr, ui.dockZone (layout::Type::right).localPointToGlobal (juce::Point<int> { 10, 200 })).toFloat();
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (railPoint, true));
+    check (ui.dockPreviewValidForTesting(), "collapsed dock rail is an accepted drop target");
+    grip->mouseUp (mouse (railPoint, false)); pump();
+    check (! ui.layout().rightRail && ui.padHitButton (0).findParentComponentOfClass<DrumsDockZone>() == &ui.dockZone (layout::Type::right),
+           "dropping on a rail expands the destination and moves the Rack");
+    grip = ui.dockZone (layout::Type::right).dragHandle (0);
+    if (! grip) { check (false, "Rack grip available for group creation"); return; }
+    auto& right = ui.dockZone (layout::Type::right);
+    const auto bottom = grip->getLocalPoint (nullptr, right.localPointToGlobal (juce::Point<int> { right.getWidth() / 2, right.getHeight() - 10 })).toFloat();
+    grip->mouseDown (mouse (start, true)); grip->mouseDrag (mouse (bottom, true));
+    check (ui.dockPreviewValidForTesting(), "bottom dock band previews a new group");
+    grip->mouseUp (mouse (bottom, false)); pump();
+    check (right.groupCount() == 2, "dropping on the bottom band creates a bounded second group");
 }
 
 void testNativeDocking()

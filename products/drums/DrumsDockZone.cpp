@@ -10,8 +10,8 @@ struct DrumsDockZone::Group final : juce::Component {
         void currentTabChanged (int index, const juce::String&) override { if (changed) changed (index); }
     };
     struct Grip final : juce::Component, juce::SettableTooltipClient {
-        layout::Byte panel = 0; PanelDrag drag; bool started = false;
-        Grip() { setName ("Move dock panel"); setTooltip ("Drag this panel to a side dock"); setMouseCursor (juce::MouseCursor::DraggingHandCursor); }
+        layout::Byte panel = 0; PanelDrag drag; bool started = false, cancelled = false;
+        Grip() { setName ("Move dock panel"); setTooltip ("Drag this panel to a side dock; Escape cancels"); setMouseCursor (juce::MouseCursor::DraggingHandCursor); setWantsKeyboardFocus (true); }
         void paint (juce::Graphics& g) override
         {
             g.setColour (juce::Colour (0xff9ba6b5));
@@ -19,11 +19,18 @@ struct DrumsDockZone::Group final : juce::Component {
             for (int y = -4; y <= 4; y += 4) for (int x = -2; x <= 2; x += 4)
                 g.fillEllipse (static_cast<float> (centre.x + x - 1), static_cast<float> (centre.y + y - 1), 2.0f, 2.0f);
         }
-        void mouseDown (const juce::MouseEvent&) override { started = false; }
+        void mouseDown (const juce::MouseEvent&) override { started = false; cancelled = false; }
         void mouseDrag (const juce::MouseEvent& e) override
         {
-            if (! started && e.getDistanceFromDragStart() <= 6) return;
-            started = true; if (drag) drag (panel, e.getScreenPosition(), false);
+            if (cancelled || (! started && e.getDistanceFromDragStart() <= 6)) return;
+            if (! started) { started = true; grabKeyboardFocus(); }
+            if (drag) drag (panel, e.getScreenPosition(), false);
+        }
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            if (! started || key != juce::KeyPress::escapeKey) return false;
+            started = false; cancelled = true; if (drag) drag (0, {}, true);
+            return true;
         }
         void mouseUp (const juce::MouseEvent& e) override
         {
@@ -191,10 +198,11 @@ juce::TabbedButtonBar* DrumsDockZone::tabs (std::size_t n) noexcept { return n <
 juce::Component* DrumsDockZone::dragHandle (std::size_t n) noexcept { return n < groups_.size() ? &groups_[n]->grip_ : nullptr; }
 int DrumsDockZone::groupAt (juce::Point<int> point) const noexcept
 {
+    if (model_ && model_->rail && ! model_->groups.empty() && getLocalBounds().contains (point)) return 0;
     for (std::size_t n = 0; n < groups_.size(); ++n)
         if (groups_[n]->getBounds().contains (point)) return static_cast<int> (n);
     return -1;
 }
 juce::Rectangle<int> DrumsDockZone::groupBounds (std::size_t n) const noexcept
-{ return n < groups_.size() ? groups_[n]->getBounds() : juce::Rectangle<int>(); }
+{ return n < groups_.size() ? groups_[n]->getBounds() : model_ && model_->rail && n == 0 ? getLocalBounds() : juce::Rectangle<int>(); }
 } // namespace vox::drums
