@@ -671,6 +671,14 @@ void PatternEditor::useContextInspector()
     resized();
 }
 
+void PatternEditor::setPatternSelector (juce::Component* selector)
+{
+    if (patternSelector_ == selector) return;
+    patternSelector_ = selector;
+    if (selector != nullptr) addAndMakeVisible (selector);
+    resized();
+}
+
 bool PatternEditor::setParameterLanes (std::vector<int> lanes, bool notify)
 {
     if (lanes.size() > 2 || std::any_of (lanes.begin(), lanes.end(), [] (int kind) { return kind < 0 || kind > 3; })) return false;
@@ -1304,7 +1312,8 @@ void PatternEditor::resized()
     auto area = getLocalBounds();
     if (getWidth() < 900)
     {
-        int x = 0, y = 0;
+        int x = patternSelector_ != nullptr ? 108 : 0, y = 0;
+        if (patternSelector_ != nullptr) patternSelector_->setBounds (2, 1, 104, 26);
         const auto put = [&] (juce::Component& component, int width) {
             if (x > 0 && x + width > getWidth()) { x = 0; y += 28; }
             component.setBounds (juce::Rectangle<int> (x, y, width, 28).reduced (1)); x += width;
@@ -1333,6 +1342,7 @@ void PatternEditor::resized()
     }
     // Top: bar selector, grid size, bar actions, position.
     auto top = area.removeFromTop (36).withHeight (28);
+    if (patternSelector_ != nullptr) patternSelector_->setBounds (top.removeFromLeft (108).reduced (2, 1));
     for (auto& b : bars_)
         b->setBounds (top.removeFromLeft (28).reduced (1));
     top.removeFromLeft (sp::sm);

@@ -2344,6 +2344,11 @@ int main (int argc, char** argv)
                 check (editor->getLocalBounds().contains (ui->getBounds()), "production workspace remains inside the editor");
                 auto* generator = ui->buttonFor ("workspace.generator");
                 auto* presets = ui->buttonFor ("workspace.presets");
+                auto* selector = ui->hostCombo (patternParameterId);
+                auto* firstBar = ui->patternEditor().barButton (0);
+                check (selector && firstBar && ui->patternEditor().isParentOf (selector)
+                       && ! selector->getBounds().intersects (firstBar->getBounds()),
+                       "Step pattern selector and bar controls stay separate at every supported size");
                 check (generator && presets && generator->getY() < 72 && presets->getY() < 72
                        && ! generator->getBounds().intersects (presets->getBounds()),
                        "production header groups direct Generator and Presets actions without overlap");
@@ -2367,6 +2372,22 @@ int main (int argc, char** argv)
                     check (stream.openedOk() && juce::PNGImageFormat().writeImageToStream (editor->createComponentSnapshot (editor->getLocalBounds()), stream),
                            "write production editor smoke snapshot");
                 }
+            }
+            auto* patternSelector = ui->hostCombo (patternParameterId);
+            check (patternSelector && ui->patternEditor().isParentOf (patternSelector),
+                   "pattern selector is inside the Step toolbar in the production editor");
+            if (patternSelector)
+            {
+                const int initialPattern = patternSelector->getSelectedId();
+                auto switched = ui->layout(); switched.primary = workspace::Editor::sound; ui->setLayout (switched);
+                check (patternSelector->getParentComponent() == ui && patternSelector->isVisible(),
+                       "pattern selector remains reachable in transport when Step is hidden");
+                const int nextPattern = initialPattern == 1 ? 2 : 1;
+                patternSelector->setSelectedId (nextPattern, juce::sendNotificationSync);
+                switched.primary = workspace::Editor::step; ui->setLayout (switched);
+                check (ui->patternEditor().isParentOf (patternSelector) && patternSelector->getSelectedId() == nextPattern,
+                       "reparenting preserves the canonical pattern binding");
+                patternSelector->setSelectedId (initialPattern, juce::sendNotificationSync);
             }
             editor->setSize (1440, 900); ui->selectPad (2); ui->pinInspector (true); ui->selectPad (0); ui->pollForTesting(); pump();
             check (ui->selection().pad() == 0 && ui->selection().inspectorPad() == 2 && ui->selection().pinned(),

@@ -1773,7 +1773,16 @@ void DrumsWorkspace::resized()
                                        : top.removeFromBottom (36)).reduced (0, 4);
     for (auto& button : i.transportPlayback) button.setBounds (transport.removeFromLeft (70).reduced (2));
     i.mode.setBounds (transport.removeFromLeft (120).reduced (2));
-    i.pattern.setBounds (transport.removeFromLeft (104).reduced (2));
+    const bool stepVisible = (i.layout.primary == workspace::Editor::step && ! boxes.primary.empty())
+                          || (i.layout.secondary == workspace::Editor::step && ! boxes.secondary.empty());
+    if (stepVisible)
+        i.steps.setPatternSelector (&i.pattern);
+    else
+    {
+        i.steps.setPatternSelector (nullptr);
+        if (i.pattern.getParentComponent() != this) addAndMakeVisible (i.pattern);
+        i.pattern.setBounds (transport.removeFromLeft (104).reduced (2));
+    }
     i.top.setBounds (transport.reduced (8, 0));
     if (productionFrame_) top = juce::Rectangle<int> (22, 24, getWidth() - 44, 36);
     i.split.setBounds (top.removeFromRight (108).reduced (2));

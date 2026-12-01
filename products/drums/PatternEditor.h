@@ -130,6 +130,7 @@ public:
     std::shared_ptr<const ExportSnapshot> snapshot() const;
     void useFixedPatternExportScope() noexcept { fixedPatternExport_ = true; }
     void useContextInspector(); // Native owns one contextual Inspector; donor keeps its local controls.
+    void setPatternSelector (juce::Component* selector); // Non-owning native workspace control.
     void saveExport (std::shared_ptr<const ExportSnapshot>);
     void dragExport (std::shared_ptr<const ExportSnapshot>, juce::Component& source);
     static bool writeSnapshot (const ExportSnapshot& snapshot, const juce::File& file);
@@ -181,6 +182,7 @@ private:
     bool fixedPatternExport_ = false; // Native always opts in; donor fixture keeps its scope selector.
     bool parameterLanesEnabled_ = false;
     bool contextInspector_ = false;
+    juce::Component::SafePointer<juce::Component> patternSelector_;
     std::vector<int> parameterLanes_;
     juce::String lastKey_, exportMessage_;
     void exported (bool ok, const juce::File& file);
