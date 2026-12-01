@@ -630,6 +630,8 @@ int PatternHistory::undo (PatternStore& store)
         settingsSink_ (e->settingsBefore);
     if (e->hasGeneratorSeed && seedSink_)
         seedSink_ (e->seedBefore);
+    if (e->hasGeneratorLaneLocks && laneLocksSink_)
+        laneLocksSink_ (e->laneLocksBefore);
     const int slot = e->slot;
     redo_.push_back (std::move (e));
     return slot;
@@ -655,6 +657,8 @@ int PatternHistory::redo (PatternStore& store)
         settingsSink_ (e->settingsAfter);
     if (e->hasGeneratorSeed && seedSink_)
         seedSink_ (e->seedAfter);
+    if (e->hasGeneratorLaneLocks && laneLocksSink_)
+        laneLocksSink_ (e->laneLocksAfter);
     const int slot = e->slot;
     undo_.push_back (std::move (e));
     return slot;

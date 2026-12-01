@@ -263,6 +263,7 @@ public:
     {
         const auto& p = owner_.shown_;
         const auto kit = owner_.processor_.kitStore().snapshot();
+        const auto generator = owner_.processor_.generator();
         static const juce::Colour laneColours[] { juce::Colour (0xffdcb076), juce::Colour (0xffcd9788),
             juce::Colour (0xffcd9788), juce::Colour (0xff82bcae), juce::Colour (0xff82bcae),
             juce::Colour (0xff97a8d3), juce::Colour (0xffc79586), juce::Colour (0xff82bcae),
@@ -282,8 +283,21 @@ public:
             g.setColour (laneColours[lane].withAlpha (laneOn ? 1.0f : 0.35f));
             g.fillEllipse (identity.getX() + 6.0f, identity.getCentreY() - 2.5f, 5.0f, 5.0f);
             g.setColour (lane == owner_.lane_ ? c::text : (laneOn ? c::textSecondary : c::textMuted));
+            const bool laneLocked = (generator.laneLocks & (1u << lane)) != 0;
+            const auto label = identity.withTrimmedLeft (15.0f).withTrimmedRight (owner_.editLocks_ ? 15.0f : 0.0f);
             g.drawFittedText (juce::String (lane + 1) + " " + modelName (kit.pads[static_cast<std::size_t> (lane)].model),
-                              identity.withTrimmedLeft (15.0f).getSmallestIntegerContainer(), juce::Justification::centredLeft, 1);
+                              label.getSmallestIntegerContainer(), juce::Justification::centredLeft, 1);
+            if (owner_.editLocks_)
+            {
+                g.setColour (laneLocked ? juce::Colour (0xffffc474) : c::textMuted);
+                auto icon = identity.removeFromRight (14).withSizeKeepingCentre (9.0f, 11.0f);
+                g.drawRoundedRectangle (icon.withY (icon.getY() + 5.0f).withHeight (6.0f), 1.0f, 1.0f);
+                juce::Path shackle;
+                const float shift = laneLocked ? 0.0f : 2.0f;
+                shackle.addCentredArc (icon.getCentreX() + shift, icon.getY() + 5.0f, 3.0f, 4.0f, 0.0f,
+                                       juce::MathConstants<float>::pi, juce::MathConstants<float>::twoPi, true);
+                g.strokePath (shackle, juce::PathStrokeType (1.0f));
+            }
             const auto t = p.timing (lane, owner_.bar_);
             int s = 0;
             for (int beat = 0; beat < t.beats(); ++beat)
@@ -373,8 +387,24 @@ public:
             owner_.gesture_ = true; owner_.lastKey_.clear(); editLane (e.getPosition()); return;
         }
         int lane = 0, step = 0;
+        if (owner_.editLocks_ && e.x >= nameWidth - 16 && e.x < nameWidth
+            && e.y >= rulerHeight() && e.y < rulerHeight() + gridHeight())
+        {
+            lane = firstLane() + (e.y - rulerHeight()) * rows() / gridHeight();
+            if (owner_.processor_.toggleGeneratorLaneLock (lane, owner_.epoch_)) repaint();
+            return;
+        }
         if (! hit (e.getPosition(), lane, step))
             return;
+        if (owner_.editLocks_)
+        {
+            owner_.selectCell (lane, step);
+            const int bar = owner_.bar_;
+            owner_.edit ("lock", [lane, step, bar] (StoredPattern& pattern) {
+                auto& cell = stepCell (pattern, lane, bar, step); cell.locked = ! cell.locked;
+            });
+            return;
+        }
         if (e.mods.isShiftDown() || e.mods.isPopupMenu())
             owner_.selectCell (lane, step, e.mods.isShiftDown() && owner_.contextInspector_);
         else
@@ -526,6 +556,10 @@ PatternEditor::PatternEditor (DrumsProcessor& processor, juce::Colour accent) : 
         refreshControls();
         repaint();
     };
+    button (lockMode_, "Locks", "Edit generator protection: click a step or lane", vox::ui::VoxButton::Type::Toggle);
+    lockMode_->setClickingTogglesState (true);
+    lockMode_->onClick = [this] { editLocks_ = lockMode_->getToggleState(); grid_->repaint(); };
+    lockMode_->setVisible (false);
     button (dup_, "Dup", "Copy this bar to the next bar");
     dup_->onClick = [this] {
         const int from = bar_;
@@ -666,6 +700,7 @@ PatternEditor::~PatternEditor() = default;
 void PatternEditor::useContextInspector()
 {
     contextInspector_ = true;
+    lockMode_->setVisible (true);
     for (auto* control : std::initializer_list<juce::Component*> { velocity_.get(), probability_.get(), ratchet_.get(), micro_.get(), accentButton_.get(), lockButton_.get() })
         control->setVisible (false);
     resized();
@@ -1034,6 +1069,7 @@ juce::Button* PatternEditor::button (const juce::String& name)
     if (name == "midi") return midi_.get();
     if (name == "lanes") return lanes_.get();
     if (name == "parameters") return parameterLanesButton_.get();
+    if (name == "lockMode") return lockMode_.get();
     return nullptr;
 }
 
@@ -1334,6 +1370,7 @@ void PatternEditor::resized()
             accentButton_->setBounds (bottom.removeFromTop (32).reduced (2));
             lockButton_->setBounds (bottom.removeFromTop (32).reduced (2));
         }
+        if (contextInspector_) lockMode_->setBounds (actions.removeFromRight (64).reduced (1));
         for (auto* button : { swap_.get(), copyB_.get(), undo_.get(), redo_.get() })
             button->setBounds (actions.removeFromLeft (56).reduced (1));
         midi_->setBounds (actions.removeFromLeft (70).reduced (1));
@@ -1366,6 +1403,7 @@ void PatternEditor::resized()
         accentButton_->setBounds (toggles.removeFromTop (toggles.getHeight() / 2).withSizeKeepingCentre (80, 24));
         lockButton_->setBounds (toggles.withSizeKeepingCentre (80, 24));
     }
+    if (contextInspector_) lockMode_->setBounds (bottom.removeFromRight (64).withSizeKeepingCentre (62, 30));
     midi_->setBounds (bottom.removeFromRight (64).withSizeKeepingCentre (62, 30));
     for (auto* b : { redo_.get(), undo_.get(), copyB_.get(), swap_.get() })
         b->setBounds (bottom.removeFromRight (56).withSizeKeepingCentre (54, 30));

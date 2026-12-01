@@ -398,12 +398,15 @@ public:
         std::array<float, 8> settingsBefore {}, settingsAfter {};
         bool hasGeneratorSeed = false;
         std::uint32_t seedBefore = 0, seedAfter = 0;
+        bool hasGeneratorLaneLocks = false;
+        std::uint16_t laneLocksBefore = 0, laneLocksAfter = 0;
     };
     // Where undo/redo of a role edit goes (the processor's roles).
     void setRoleSink (std::function<void (const PadRoles&)> sink) { roleSink_ = std::move (sink); }
     // Where undo/redo of a settings edit goes (the processor's generator values).
     void setSettingsSink (std::function<void (const std::array<float, 8>&)> sink) { settingsSink_ = std::move (sink); }
     void setSeedSink (std::function<void (std::uint32_t)> sink) { seedSink_ = std::move (sink); }
+    void setLaneLocksSink (std::function<void (std::uint16_t)> sink) { laneLocksSink_ = std::move (sink); }
     void push (std::unique_ptr<Entry> entry);
     // Replaces the newest entry's result (one knob drag = one undo step);
     // false if there is none for `slot` or it can be redone instead.
@@ -427,6 +430,7 @@ private:
     std::function<void (const PadRoles&)> roleSink_;
     std::function<void (const std::array<float, 8>&)> settingsSink_;
     std::function<void (std::uint32_t)> seedSink_;
+    std::function<void (std::uint16_t)> laneLocksSink_;
 };
 
 } // namespace vox::drums

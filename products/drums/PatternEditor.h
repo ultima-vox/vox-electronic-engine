@@ -182,6 +182,7 @@ private:
     bool fixedPatternExport_ = false; // Native always opts in; donor fixture keeps its scope selector.
     bool parameterLanesEnabled_ = false;
     bool contextInspector_ = false;
+    bool editLocks_ = false;
     juce::Component::SafePointer<juce::Component> patternSelector_;
     std::vector<int> parameterLanes_;
     juce::String lastKey_, exportMessage_;
@@ -190,7 +191,7 @@ private:
     std::array<std::unique_ptr<vox::ui::VoxButton>, kit::maxPatternBars> bars_;
     std::unique_ptr<vox::ui::VoxComboBox> steps_, barCount_;
     std::unique_ptr<vox::ui::VoxButton> dup_, clear_, swap_, copyB_, seed_, undo_, redo_, lanes_;
-    std::unique_ptr<vox::ui::VoxButton> parameterLanesButton_;
+    std::unique_ptr<vox::ui::VoxButton> parameterLanesButton_, lockMode_;
     std::unique_ptr<MidiDragButton> midi_;
     std::unique_ptr<juce::Label> abLabel_;
     std::unique_ptr<Grid> grid_;

@@ -2236,6 +2236,41 @@ void testParameterLanes()
             juce::ModifierKeys (down ? juce::ModifierKeys::leftButtonModifier : 0), 1.0f, 0, 0, 0, 0,
             grid, grid, juce::Time::getCurrentTime(), origin, juce::Time::getCurrentTime(), 1, true);
     };
+    auto* lockMode = steps.button ("lockMode");
+    check (lockMode && lockMode->isVisible(), "native Step exposes generator lock editing");
+    if (lockMode)
+    {
+        auto original = std::make_unique<StoredPattern>(); p->patterns().copySlot (0, *original);
+        p->patternHistory().clear();
+        const auto originalOn = original->cell (2, 0, 0).on;
+        const auto originalLock = original->cell (2, 0, 0).locked;
+        lockMode->setToggleState (true, juce::dontSendNotification); press (*lockMode);
+        const auto cell = grid->getLocalPoint (&steps, steps.cellBounds (2, 0).getCentre()).toFloat();
+        grid->mouseDown (event (cell, cell, true)); grid->mouseUp (event (cell, cell, false));
+        auto after = std::make_unique<StoredPattern>(); p->patterns().copySlot (0, *after);
+        check (after->cell (2, 0, 0).locked != originalLock && after->cell (2, 0, 0).on == originalOn,
+               "lock edit protects the actual step without toggling its note");
+        p->patternHistory().undo (p->patterns()); p->patterns().copySlot (0, *after);
+        check (after->cell (2, 0, 0).locked == originalLock && after->cell (2, 0, 0).on == originalOn,
+               "Undo restores the step lock without changing the note");
+        const auto oldLaneLocks = p->generator().laneLocks;
+        check (! p->toggleGeneratorLaneLock (2, p->patternEpoch() + 1) && p->generator().laneLocks == oldLaneLocks,
+               "a stale project epoch cannot change generator lane locks");
+        check (! p->toggleGeneratorLaneLock (-1, p->patternEpoch()) && ! p->toggleGeneratorLaneLock (16, p->patternEpoch())
+               && p->generator().laneLocks == oldLaneLocks, "invalid generator lane indices are rejected without changing locks");
+        const juce::Point<float> laneLock { 88.0f, cell.y };
+        grid->mouseDown (event (laneLock, laneLock, true)); grid->mouseUp (event (laneLock, laneLock, false));
+        check (p->generator().laneLocks == static_cast<std::uint16_t> (oldLaneLocks ^ (1u << 2)),
+               "lane lock control updates the existing generator settings");
+        p->patternHistory().undo (p->patterns());
+        check (p->generator().laneLocks == oldLaneLocks, "Undo restores the generator lane locks");
+        p->patternHistory().redo (p->patterns());
+        check (p->generator().laneLocks == static_cast<std::uint16_t> (oldLaneLocks ^ (1u << 2)),
+               "Redo restores the generator lane lock");
+        p->patternHistory().undo (p->patterns());
+        lockMode->setToggleState (false, juce::dontSendNotification); press (*lockMode);
+        p->patternHistory().clear();
+    }
     const auto drag = [&] (unsigned row, int from, int to) {
         const auto origin = point (row, from, false), end = point (row, to, true);
         grid->mouseDown (event (origin, origin, true)); grid->mouseDrag (event (end, origin, true)); grid->mouseUp (event (end, origin, false));
@@ -2414,6 +2449,13 @@ int main (int argc, char** argv)
                 }
             };
             captureState ("production-pinned-1440x900.png");
+            if (auto* lockMode = ui->patternEditor().button ("lockMode"))
+            {
+                lockMode->setToggleState (true, juce::dontSendNotification); press (*lockMode);
+                captureState ("production-locks-1440x900.png");
+                lockMode->setToggleState (false, juce::dontSendNotification); press (*lockMode);
+            }
+            else check (false, "production editor exposes Step lock mode");
             auto* grip = ui->dockZone (layout::Type::left).dragHandle (0);
             auto& destination = ui->dockZone (layout::Type::right);
             if (grip && destination.groupCount() > 0)

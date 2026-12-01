@@ -117,6 +117,25 @@ void DrumsProcessor::setGenerator (const GeneratorSettings& g)
     generator_ = g;
 }
 
+bool DrumsProcessor::toggleGeneratorLaneLock (int lane, std::uint64_t expectedEpoch)
+{
+    if (lane < 0 || lane >= kit::padCount) return false;
+    auto entry = std::make_unique<PatternHistory::Entry>();
+    entry->slot = -1; entry->hasGeneratorLaneLocks = true;
+    {
+        const juce::SpinLock::ScopedLockType sl (settingsLock_);
+        if (restoringMusic_.load (std::memory_order_acquire) || patternEpoch_.load() != expectedEpoch) return false;
+        entry->laneLocksBefore = generator_.laneLocks;
+        generator_.laneLocks ^= static_cast<std::uint16_t> (1u << lane);
+        entry->laneLocksAfter = generator_.laneLocks;
+    }
+    // A project restore supersedes this action and owns the new history.
+    if (restoringMusic_.load (std::memory_order_acquire) || patternEpoch_.load() != expectedEpoch) return true;
+    patternHistory().push (std::move (entry));
+    updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true));
+    return true;
+}
+
 bool DrumsProcessor::useUserStyle (std::shared_ptr<const style::Definition> definition, std::uint64_t expectedEpoch)
 {
     if (! definition) return false;
@@ -430,6 +449,12 @@ DrumsProcessor::DrumsProcessor()
     });
     patternHistory_.setSeedSink ([this] (std::uint32_t seed) {
         auto g = generator(); g.seed = seed; setGenerator (g);
+    });
+    patternHistory_.setLaneLocksSink ([this] (std::uint16_t locks) {
+        {
+            const juce::SpinLock::ScopedLockType sl (settingsLock_); generator_.laneLocks = locks;
+        }
+        updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true));
     });
     events_.resize (midiCapacity);
     live_ = defaultKit();

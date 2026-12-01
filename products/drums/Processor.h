@@ -133,6 +133,7 @@ public:
     //== generator (DRM-05), message thread
     GeneratorSettings generator() const;
     void setGenerator (const GeneratorSettings&);
+    bool toggleGeneratorLaneLock (int lane, std::uint64_t expectedEpoch);
     // Explicit native Library action. Input is an immutable definition already
     // validated by StyleLibrary/state. Preserve current generator amounts and
     // refuse a project epoch that changed during file validation.
