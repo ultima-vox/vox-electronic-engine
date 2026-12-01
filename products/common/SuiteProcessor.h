@@ -413,5 +413,5 @@ inline void vox::suite::SuiteEditor::resized()
         processor_.setEditorSize (actual.first, actual.second);
     }
     if (content_ != nullptr)
-        content_->setBounds (getLocalBounds().withTrimmedTop (headerHeight).withTrimmedBottom (footerHeight));
+        content_->setBounds (getLocalBounds().withTrimmedTop (drumsPresentation_ ? 0 : headerHeight).withTrimmedBottom (footerHeight));
 }

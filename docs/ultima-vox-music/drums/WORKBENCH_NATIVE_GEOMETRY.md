@@ -5,9 +5,21 @@ Reference: approved workbench #160 at `e420d2c0fa95cebf4ec0ff0c4b359d9d35c28d93`
 | Reference | Native mapping |
 | --- | --- |
 | 22 outer margin, 12 work-area gutters, 264/224 default dock widths | `workspace::arrange` and `layout::factory`; saved dock widths still take precedence |
-| Separate product actions and 47px transport surface | `SuiteEditor` product frame and `DrumsWorkspace` actions/transport; native transport height currently 36px |
+| Separate product actions and 47px transport surface | `SuiteEditor` opts Drums into its native product frame; `DrumsWorkspace` owns the product heading and actions, with a separate 46px transport surface |
 | 9px rack inset, 5px card gaps, 4 columns, face aspect 1.1, 17px commands | `DrumsWorkspace::resized` and `PadCell`; native command row 20px for targets |
 | Step rows capped at 24px | `PatternEditor::Grid::gridHeight`; hit testing and rendering share this mapping |
 | Inspector identity, Quick Controls, route and action | `Inspector`; values and meter data come from processor state |
 
 This mapping is implementation guidance, not visual acceptance. Compare the production editor against the approved workbench at equivalent logical sizes and document unresolved differences before requesting review.
+
+## Linux diagnostic (not a visual or host pass)
+
+A production-editor-only smoke run under Xvfb on the message thread at this checkpoint returns zero explicit test failures but logs 702 JUCE `juce_Messaging_linux.cpp:87` assertions. The optional `VOX_TRACE_ASSERTIONS=1` diagnostic retains the assertions and captures the first stack: `DrumsProcessor::createEditor` → `DrumsWorkspace` → `PadControlSurface::Impl::context` → `AudioProcessorValueTreeState::SliderAttachment` → `Slider::setNormalisableRange` → `Value::ValueSource::sendChangeMessage` → `AsyncUpdater::triggerAsyncUpdate` → `InternalMessageQueue::postMessage`. JUCE's 128-notification socket threshold is reached during synchronous construction before the message loop resumes. This is a real message-queue saturation condition, not evidence that the audio callback failed, and also reproduces on base `9322581`; it remains unresolved.
+
+The full GUI suite under Xvfb also terminates with X11 `BadAtom` on `X_ChangeProperty`; the same failure is reproducible with the unmodified base executable. Its precise cause is still unproven. Native snapshots and message-thread smoke must not be presented as a clean full-suite pass while these diagnostics persist.
+
+## Working comparison at 1440 × 900
+
+An internal, unaccepted comparison used the real production editor and the pinned #160 workbench with its 58px browser suite bar removed. Both are at 1440 × 900 logical pixels, Beatmaking, pad 1 selected, transport stopped. The native panel bounds are x=22/width=264 for Rack, x=298/width=884 for the centre and x=1194/width=224 for Inspector. Their common top is y=152 versus y=148 in the reference; the mixer starts at y=702 versus y=700. Native Pattern/Song controls address the actual stored Song playback state, while the reference Play Preview and demo clock are not native host transport controls.
+
+This is not an equivalent-content or acceptance comparison: #160 uses illustrative kit names and pattern data, whereas native reads its real kit and pattern. The Step toolbar and lane controls, meter and fader details, typography, pin presentation and mixer controls still differ; remaining modes and views require the same comparison. The X11 and message-queue diagnostics above also remain open. No owner acceptance has been requested.

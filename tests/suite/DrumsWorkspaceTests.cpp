@@ -18,8 +18,46 @@
 #include <mutex>
 #include <thread>
 #include <set>
+#if JUCE_LINUX
+#include <execinfo.h>
+#include <iostream>
+#endif
 
 namespace {
+#if JUCE_LINUX
+// Optional diagnostic: preserve every JUCE assertion and print the first
+// message-queue overflow stack. This does not suppress assertions or alter JUCE.
+class AssertionTraceBuffer final : public std::streambuf {
+public:
+    explicit AssertionTraceBuffer (std::streambuf* output) : output_ (output) {}
+    ~AssertionTraceBuffer() override { if (std::cerr.rdbuf() == this) std::cerr.rdbuf (output_); }
+protected:
+    int_type overflow (int_type c) override
+    {
+        if (traits_type::eq_int_type (c, traits_type::eof())) return traits_type::not_eof (c);
+        const char ch = traits_type::to_char_type (c);
+        const auto result = output_->sputc (ch);
+        if (ch == '\n')
+        {
+            if (! reported_ && line_.find ("juce_Messaging_linux.cpp:87") != std::string::npos)
+            {
+                reported_ = true;
+                void* frames[48];
+                const int count = ::backtrace (frames, 48);
+                ::backtrace_symbols_fd (frames, count, 2);
+            }
+            line_.clear();
+        }
+        else if (line_.size() < 512) line_ += ch;
+        return result;
+    }
+    int sync() override { return output_->pubsync(); }
+private:
+    std::streambuf* output_;
+    std::string line_;
+    bool reported_ = false;
+};
+#endif
 int failures = 0;
 class WorkflowPlayHead final : public juce::AudioPlayHead {
 public:
@@ -1169,6 +1207,20 @@ void testMixerAndFocus()
         for (auto* child : parent.getChildren()) if (auto* found = self (self, *child, name)) return found;
         return nullptr;
     };
+    auto* playbackPattern = dynamic_cast<juce::Button*> (find (find, ui, "Playback Pattern"));
+    auto* playbackSong = dynamic_cast<juce::Button*> (find (find, ui, "Playback Song"));
+    check (playbackPattern && playbackSong && playbackPattern->getToggleState(),
+           "transport shows actual initial Pattern playback state");
+    if (playbackPattern && playbackSong)
+    {
+        press (*playbackSong);
+        check (p->patterns().song().songMode && playbackSong->getToggleState(),
+               "transport Song segment changes canonical Song playback");
+        p->patternHistory().undo (p->patterns()); ui.pollForTesting();
+        check (! p->patterns().song().songMode && playbackPattern->getToggleState(),
+               "transport playback follows Undo of the canonical Song state");
+        p->patternHistory().clear();
+    }
     for (int pad = 1; pad <= 16; ++pad)
         check (find (find, ui, "Pad " + juce::String (pad) + " mute") != nullptr
                && find (find, ui, "Pad " + juce::String (pad) + " solo") != nullptr,
@@ -1212,6 +1264,27 @@ void testMixerAndFocus()
         check (ui.layout().maximized == 0 && layout::find (p->layoutState().document, layout::Type::central)->payload.back() == 0,
                "focus action maximizes primary and persists CENTRAL selection");
         press (*focus); check (ui.layout().maximized == 255, "focus Restore returns the requested split");
+    }
+    auto* collapsed = dynamic_cast<juce::Button*> (find (find, ui, "Mixer Collapsed"));
+    auto* compact = dynamic_cast<juce::Button*> (find (find, ui, "Mixer Compact"));
+    auto* expanded = dynamic_cast<juce::Button*> (find (find, ui, "Mixer Expanded"));
+    auto* bankNine = dynamic_cast<juce::Button*> (find (find, ui, "Mixer bank 9-16"));
+    check (collapsed && compact && expanded && bankNine && expanded->getToggleState(), "Mixer presents the real #160 segmented modes and bank controls");
+    if (collapsed && compact)
+    {
+        press (*collapsed);
+        check (ui.layout().mixer == workspace::MixerSize::collapsed && collapsed->getToggleState(),
+               "segmented collapsed action updates and reflects the stored mixer mode");
+        press (*compact);
+        check (ui.layout().mixer == workspace::MixerSize::compact && compact->getToggleState(),
+               "segmented compact action selects the actual mixer mode");
+        if (expanded) press (*expanded);
+    }
+    if (bankNine)
+    {
+        press (*bankNine);
+        check (layout::find (p->layoutState().document, layout::Type::mixer)->payload[5] == 1,
+               "segmented bank action persists the canonical bank");
     }
     auto* bank = dynamic_cast<juce::ComboBox*> (find (find, ui, "Mixer bank"));
     check (bank != nullptr, "single Mixer exposes its canonical bank preference");
@@ -2243,9 +2316,58 @@ void testParameterLanes()
     }
 }
 } // namespace
-int main()
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+#if JUCE_LINUX
+    auto* previousCerr = std::cerr.rdbuf();
+    AssertionTraceBuffer trace (previousCerr);
+    if (std::getenv ("VOX_TRACE_ASSERTIONS")) std::cerr.rdbuf (&trace);
+#endif
+    if (argc > 1 && juce::String (argv[1]) == "--production-visual-smoke")
+    {
+        using namespace vox::drums;
+        auto processor = std::make_unique<DrumsProcessor>();
+        processor->prepareToPlay (48000, 128);
+        pump();
+        std::unique_ptr<juce::AudioProcessorEditor> editor (processor->createEditorAndMakeActive());
+        auto* frame = dynamic_cast<vox::suite::SuiteEditor*> (editor.get());
+        auto* ui = frame ? dynamic_cast<DrumsWorkspace*> (frame->content()) : nullptr;
+        check (ui != nullptr, "smoke uses the production Drums editor");
+        if (ui)
+        {
+            for (const auto size : { juce::Point<int> { 1040, 700 }, { 1280, 720 }, { 1440, 900 }, { 1600, 1000 } })
+            {
+                editor->setSize (size.x, size.y); pump();
+                check (editor->getLocalBounds().contains (ui->getBounds()), "production workspace remains inside the editor");
+                auto* generator = ui->buttonFor ("workspace.generator");
+                auto* presets = ui->buttonFor ("workspace.presets");
+                check (generator && presets && generator->getY() < 72 && presets->getY() < 72
+                       && ! generator->getBounds().intersects (presets->getBounds()),
+                       "production header groups direct Generator and Presets actions without overlap");
+                if (size.x == 1440 && size.y == 900)
+                {
+                    const auto left = ui->dockZone (layout::Type::left).getBounds();
+                    const auto right = ui->dockZone (layout::Type::right).getBounds();
+                    check (left.getX() == 22 && left.getWidth() == 264 && right.getWidth() == 224
+                           && right.getRight() == 1418 && std::abs (left.getY() - 148) <= 6,
+                           "#160 1440x900 workbench dock dimensions and vertical placement");
+                    check (ui->padHitButton (0).getWidth() >= 42 && ui->padHitButton (0).getHeight() >= 42,
+                           "production rack pad face has the #160 minimum strike target");
+                }
+                if (const auto* destination = std::getenv ("VOX_WORKSPACE_SCREENSHOTS"))
+                {
+                    juce::File directory (destination); directory.createDirectory();
+                    juce::FileOutputStream stream (directory.getChildFile ("production-" + juce::String (size.x) + "x" + juce::String (size.y) + ".png"));
+                    check (stream.openedOk() && juce::PNGImageFormat().writeImageToStream (editor->createComponentSnapshot (editor->getLocalBounds()), stream),
+                           "write production editor smoke snapshot");
+                }
+            }
+        }
+        processor->editorBeingDeleted (editor.get()); editor.reset(); processor->releaseResources(); processor.reset(); pump();
+        std::printf ("Production visual smoke: %d failures\n", failures);
+        return failures == 0 ? 0 : 1;
+    }
     testSurfaces();
     pump();
     testRolesUI();

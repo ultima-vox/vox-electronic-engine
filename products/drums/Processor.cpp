@@ -1156,7 +1156,9 @@ juce::AudioProcessorEditor* DrumsProcessor::createEditor()
         const auto effective = workspace::fitToDisplay (requested.first, requested.second, static_cast<int> (display->userBounds.getWidth()), static_cast<int> (display->userBounds.getHeight()));
         editor->setPresentationSize (effective.first, effective.second);
     }
-    editor->setContent (std::make_unique<DrumsWorkspace> (*this));
+    auto workspace = std::make_unique<DrumsWorkspace> (*this);
+    workspace->setInProductionFrame (true);
+    editor->setContent (std::move (workspace));
     return editor;
 }
 

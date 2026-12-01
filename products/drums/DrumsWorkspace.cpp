@@ -412,6 +412,31 @@ private:
 
 class Inspector final : public juce::Component {
 public:
+    class Identity final : public juce::Component {
+    public:
+        void update (int pad, const juce::String& name, int note)
+        {
+            if (pad_ == pad && name_ == name && note_ == note) return;
+            pad_ = pad; name_ = name; note_ = note; repaint();
+        }
+        void paint (juce::Graphics& g) override
+        {
+            auto area = getLocalBounds().reduced (1, 2);
+            auto index = area.removeFromLeft (36).toFloat().reduced (0.5f);
+            g.setColour (juce::Colour (0xff352a20)); g.fillRoundedRectangle (index, 6.0f);
+            g.setColour (juce::Colour (0xffa77b46)); g.drawRoundedRectangle (index, 6.0f, 1.0f);
+            g.setColour (visual::accent); g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+            g.drawText (juce::String (pad_ + 1).paddedLeft ('0', 2), index, juce::Justification::centred);
+            area.removeFromLeft (8);
+            g.setColour (visual::text); g.setFont (juce::FontOptions (16.0f, juce::Font::bold));
+            g.drawFittedText (name_, area.removeFromTop (20), juce::Justification::centredLeft, 1);
+            g.setColour (visual::muted); g.setFont (juce::FontOptions (10.0f));
+            g.drawFittedText ("Synth voice / MIDI " + juce::String (note_), area, juce::Justification::centredLeft, 1);
+        }
+    private:
+        int pad_ = -1, note_ = -1;
+        juce::String name_;
+    };
     explicit Inspector (DrumsProcessor& p) : processor_ (p), stepControls_ (p)
     {
         addChildComponent (stepControls_);
@@ -421,7 +446,6 @@ public:
         editBar_.onClick = [this] { if (editBar_.isEnabled() && onEditSong) onEditSong (songBar_, false); };
         addAndMakeVisible (title); addAndMakeVisible (pin); addAndMakeVisible (mute); addAndMakeVisible (solo);
         addAndMakeVisible (identity); addAndMakeVisible (quickHeading);
-        identity.setFont (juce::FontOptions (15.0f, juce::Font::bold));
         quickHeading.setText ("QUICK CONTROLS", juce::dontSendNotification);
         quickHeading.setFont (juce::FontOptions (10.0f));
         quickHeading.setColour (juce::Label::textColourId, visual::muted);
@@ -475,11 +499,10 @@ public:
         stepMode_ = false; stepControls_.setTarget ({}); stepControls_.setVisible (false); padVisible (true); openSound.setEnabled (true); pin.setEnabled (true);
         pin.setButtonText ("Pin pad");
         bind (pad);
-        title.setText ("INSPECTOR / PAD " + juce::String (pad_ + 1) + (pinned ? " / PINNED" : " / FOLLOW"), juce::dontSendNotification);
+        title.setText (pinned ? "PINNED" : "FOLLOWING SELECTION", juce::dontSendNotification);
         pin.setToggleState (pinned, juce::dontSendNotification);
         const auto settings = processor_.kitStore().pad (pad_);
-        identity.setText (juce::String (pad_ + 1).paddedLeft ('0', 2) + "   " + modelName (settings.model)
-                          + "  /  MIDI " + juce::String (settings.note), juce::dontSendNotification);
+        identity.update (pad_, modelName (settings.model), settings.note);
         model.setSelectedId (static_cast<int> (settings.model) + 1, juce::dontSendNotification);
         note.setSelectedId (settings.note + 1, juce::dontSendNotification);
         output.setSelectedId (settings.output + 1, juce::dontSendNotification);
@@ -548,7 +571,7 @@ public:
         g.fillAll (visual::panel);
         if (! stepMode_ && ! songMode_)
         {
-            auto card = getLocalBounds().reduced (8).withTrimmedTop (83).withHeight (200).toFloat();
+            auto card = getLocalBounds().reduced (8).withTrimmedTop (70).withHeight (200).toFloat();
             g.setColour (juce::Colour (0xff151820)); g.fillRoundedRectangle (card, 7.0f);
             g.setColour (juce::Colour (0xff343a46)); g.drawRoundedRectangle (card.reduced (0.5f), 7.0f, 1.0f);
         }
@@ -556,18 +579,21 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (8);
-        title.setBounds (r.removeFromTop (24));
         auto actions = r.removeFromTop (24);
-        pin.setBounds (actions.removeFromLeft (actions.getWidth() / 2));
-        openSound.setBounds (actions);
-        r.removeFromTop (8);
+        pin.setBounds (actions.removeFromRight (80));
+        title.setBounds (actions);
+        if (stepMode_ || songMode_)
+        {
+            openSound.setBounds (r.removeFromTop (24));
+            r.removeFromTop (8);
+        }
         if (songMode_)
         {
             songDescription_.setBounds (r.removeFromTop (176));
             editSource_.setBounds (r.removeFromTop (30)); editBar_.setBounds (r.removeFromTop (30)); return;
         }
         if (stepMode_) { stepControls_.setBounds (r); return; }
-        identity.setBounds (r.removeFromTop (28));
+        identity.setBounds (r.removeFromTop (46));
         quickHeading.setBounds (r.removeFromTop (24).reduced (8, 0));
         for (int row = 0; row < 2; ++row)
         {
@@ -586,7 +612,8 @@ public:
     static constexpr const char* names[4] { "level", "tune", "decay", "pan" };
     static constexpr const char* labels[4] { "Level", "Tune", "Decay", "Pan" };
     std::array<Knob, 4> knobs;
-    juce::Label title, identity, quickHeading;
+    juce::Label title, quickHeading;
+    Identity identity;
     juce::ToggleButton pin, mute, solo;
     juce::TextButton openSound;
     juce::ComboBox model, note, output;
@@ -746,6 +773,25 @@ struct DrumsWorkspace::Impl {
         static const std::array<const char*, 8> labels { "Delay FB", "Delay tone", "Delay return", "Reverb size", "Damp", "Reverb return", "Swing", "Accent" };
         for (std::size_t n = 0; n < returns.size(); ++n)
             returns[n].bind (returnContent, p, ids[n], labels[n], vox::ui::VoxKnob::Size::Normal);
+        static constexpr const char* bankLabels[] { "1-8", "9-16" };
+        static constexpr const char* sizeLabels[] { "Collapsed", "Compact", "Expanded" };
+        for (std::size_t n = 0; n < mixerBanks.size(); ++n)
+        {
+            mixerBanks[n].setClickingTogglesState (false);
+            mixerBanks[n].setButtonText (bankLabels[n]);
+            mixerBanks[n].setName ("Mixer bank " + juce::String (bankLabels[n]));
+            mixerBanks[n].onClick = [this, n] { mixerBank.setSelectedId (static_cast<int> (n) + 1, juce::sendNotificationSync); };
+            owner.addAndMakeVisible (mixerBanks[n]);
+        }
+        for (std::size_t n = 0; n < mixerModes.size(); ++n)
+        {
+            mixerModes[n].setClickingTogglesState (false);
+            mixerModes[n].setButtonText (sizeLabels[n]);
+            mixerModes[n].setName ("Mixer " + juce::String (sizeLabels[n]));
+            mixerModes[n].onClick = [this, n] { mixerSize.setSelectedId (static_cast<int> (n) + 1, juce::sendNotificationSync); };
+            owner.addAndMakeVisible (mixerModes[n]);
+        }
+        mixerBank.setVisible (false); mixerSize.setVisible (false);
         mixerView.addItemList ({ "Pads", "Returns / FX" }, 1); mixerView.setSelectedId (1, juce::dontSendNotification);
         mixerView.setName ("Mixer section");
         mixerBank.addItemList ({ "Pads 1-8", "Pads 9-16" }, 1); mixerBank.setSelectedId (1, juce::dontSendNotification);
@@ -762,6 +808,22 @@ struct DrumsWorkspace::Impl {
             owner.resized();
             if (mixerView.getSelectedId() == 1) mixerViewport.setViewPosition (mixerBank.getSelectedId() == 2 ? 8 * mixerStripWidth : 0, 0);
         };
+        static constexpr const char* playbackLabels[] { "Pattern", "Song" };
+        for (std::size_t n = 0; n < transportPlayback.size(); ++n)
+        {
+            auto& button = transportPlayback[n];
+            button.setClickingTogglesState (false);
+            button.setButtonText (playbackLabels[n]);
+            button.setName ("Playback " + juce::String (playbackLabels[n]));
+            button.setTooltip (n == 0 ? "Play the selected pattern when the host runs" : "Play the song timeline when the host runs");
+            button.onClick = [this, n] {
+                processor.editSong ([n] (SongData& data) { data.songMode = n == 1; });
+                song.update();
+                for (std::size_t index = 0; index < transportPlayback.size(); ++index)
+                    transportPlayback[index].setToggleState (index == n, juce::dontSendNotification);
+            };
+            owner.addAndMakeVisible (button);
+        }
         rackViewport.setViewedComponent (&rackContent, false);
         rackViewport.setScrollBarsShown (true, false);
         rackContent.addAndMakeVisible (rackHeading);
@@ -885,8 +947,14 @@ struct DrumsWorkspace::Impl {
         }
         mixerViewport.setViewedComponent (&mixerContent, false);
         mixerViewport.setScrollBarsShown (false, true);
-        kitLevel.bind (owner, p, "drm.kit.volume", "Kit Level");
-        kitLevel.control->setTooltip ("All outputs / new triggers: pre-routing kit level, not a Main-only fader");
+        owner.addAndMakeVisible (kitLevel); owner.addAndMakeVisible (kitLevelLabel); owner.addAndMakeVisible (kitLevelReadback);
+        kitLevel.setName ("Kit Level");
+        kitLevel.setTooltip ("All outputs / new triggers: pre-routing kit level, not a Main-only fader");
+        kitLevelLabel.setText ("Kit Level / all outputs", juce::dontSendNotification);
+        kitLevelLabel.setFont (juce::FontOptions (10.0f));
+        kitLevelReadback.setFont (juce::FontOptions (9.0f));
+        kitLevelReadback.setJustificationType (juce::Justification::centred);
+        kitLevelAttachment = std::make_unique<SliderAttachment> (p.state(), "drm.kit.volume", kitLevel);
     }
     ~Impl()
     {
@@ -940,6 +1008,9 @@ struct DrumsWorkspace::Impl {
     juce::Label top, mixerTitle, editorHeader, rackHeading, rackHelp;
     RackMeter rackReadback;
     juce::TextButton rackGrid, list, pin, workspaceMenu, generatorShortcut, presetsShortcut, maximise;
+    std::array<PadCell::CompactToggle, 2> transportPlayback;
+    std::array<PadCell::CompactToggle, 2> mixerBanks;
+    std::array<PadCell::CompactToggle, 3> mixerModes;
     juce::ComboBox split, mixerSize, mixerView, mixerBank, primary, secondary, mode, pattern, delayTime;
     std::unique_ptr<ComboAttachment> modeAttachment, patternAttachment, delayAttachment;
     std::array<std::unique_ptr<Page>, 4> toolPages;
@@ -951,7 +1022,9 @@ struct DrumsWorkspace::Impl {
     std::array<juce::Viewport, 4> editorViews;
     juce::Viewport rackViewport;
     juce::Component rackContent;
-    Knob kitLevel;
+    DrumsFader kitLevel;
+    juce::Label kitLevelLabel, kitLevelReadback;
+    std::unique_ptr<SliderAttachment> kitLevelAttachment;
     Peak mainLeft, mainRight;
 };
 
@@ -988,10 +1061,38 @@ void DrumsWorkspace::globalFocusChanged (juce::Component* focused)
                 viewport->setViewPosition (position);
             }
 }
+workspace::Regions DrumsWorkspace::arrangedRegions() const noexcept
+{
+    const int offset = productionFrame_ ? productionHeaderHeight : 0;
+    auto boxes = workspace::arrange (getWidth(), getHeight() - offset, impl_->layout);
+    for (auto* box : { &boxes.top, &boxes.left, &boxes.right, &boxes.primary, &boxes.secondary, &boxes.mixer })
+        if (! box->empty()) box->y += offset;
+    return boxes;
+}
 void DrumsWorkspace::paint (juce::Graphics& g)
 {
     g.fillAll (visual::background);
-    const auto boxes = workspace::arrange (getWidth(), getHeight(), impl_->layout);
+    if (productionFrame_)
+    {
+        auto header = getLocalBounds().removeFromTop (productionHeaderHeight).reduced (22, 8);
+        auto mark = header.removeFromLeft (47).toFloat().withSizeKeepingCentre (42, 42);
+        g.setColour (juce::Colour (0xff332d26)); g.fillRoundedRectangle (mark, 8.0f);
+        g.setColour (juce::Colour (0xffa77b46)); g.drawRoundedRectangle (mark, 8.0f, 1.0f);
+        const auto grid = mark.reduced (12); g.setColour (juce::Colour (0xffffc474));
+        g.drawRoundedRectangle (grid, 2.0f, 1.4f);
+        for (int n = 1; n < 3; ++n)
+        {
+            const float delta = grid.getWidth() * static_cast<float> (n) / 3.0f;
+            g.drawLine (grid.getX() + delta, grid.getY(), grid.getX() + delta, grid.getBottom(), 1.0f);
+            g.drawLine (grid.getX(), grid.getY() + delta, grid.getRight(), grid.getY() + delta, 1.0f);
+        }
+        header.removeFromLeft (12);
+        g.setColour (juce::Colour (0xff9ba6b5)); g.setFont (juce::FontOptions (10.0f));
+        g.drawText ("ULTIMA VOX MUSIC  /  RHYTHM", header.removeFromTop (18), juce::Justification::centredLeft);
+        g.setColour (juce::Colour (0xffe9ebef)); g.setFont (juce::FontOptions (25.0f, juce::Font::bold));
+        g.drawText ("VOX Drums", header, juce::Justification::centredLeft);
+    }
+    const auto boxes = arrangedRegions();
     for (const auto& region : { boxes.primary, boxes.secondary, boxes.mixer })
     {
         if (region.empty()) continue;
@@ -1000,7 +1101,8 @@ void DrumsWorkspace::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff353b47)); g.drawRoundedRectangle (panel, 7.0f, 1.0f);
     }
     auto top = rectangle (boxes.top);
-    auto transport = top.removeFromBottom (36).toFloat().reduced (0.5f);
+    auto transport = (productionFrame_ ? top.withY (top.getY() + 20).withHeight (46)
+                                       : top.removeFromBottom (36)).toFloat().reduced (0.5f);
     g.setColour (juce::Colour (0xff1a1e26)); g.fillRoundedRectangle (transport, 8.0f);
     g.setColour (juce::Colour (0xff353b47)); g.drawRoundedRectangle (transport, 8.0f, 1.0f);
 }
@@ -1160,7 +1262,7 @@ juce::Rectangle<int> DrumsWorkspace::dockPreviewForTesting() const noexcept { re
 juce::Slider* DrumsWorkspace::sliderFor (const juce::String& id)
 {
     auto& i = *impl_;
-    if (id == "drm.kit.volume") return &i.kitLevel.control->getSlider();
+    if (id == "drm.kit.volume") return &i.kitLevel;
     if (auto* slider = returnSlider (id)) return slider;
     if (auto* slider = i.toolPages[3]->slider (id)) return slider;
     for (int pad = 0; pad < 16; ++pad)
@@ -1584,7 +1686,8 @@ void DrumsWorkspace::showWorkspaceMenu()
 }
 void DrumsWorkspace::mouseDown (const juce::MouseEvent& e)
 {
-    impl_->drag = impl_->dividerAt (getWidth(), getHeight(), e.getPosition());
+    impl_->drag = impl_->dividerAt (getWidth(), getHeight() - (productionFrame_ ? productionHeaderHeight : 0),
+                                    e.getPosition().translated (0, productionFrame_ ? -productionHeaderHeight : 0));
 }
 void DrumsWorkspace::mouseUp (const juce::MouseEvent&)
 {
@@ -1594,7 +1697,8 @@ void DrumsWorkspace::mouseUp (const juce::MouseEvent&)
 }
 void DrumsWorkspace::mouseMove (const juce::MouseEvent& e)
 {
-    const auto target = impl_->dividerAt (getWidth(), getHeight(), e.getPosition());
+    const auto target = impl_->dividerAt (getWidth(), getHeight() - (productionFrame_ ? productionHeaderHeight : 0),
+                                    e.getPosition().translated (0, productionFrame_ ? -productionHeaderHeight : 0));
     setMouseCursor (target == Impl::Divider::none ? juce::MouseCursor::NormalCursor
                    : target == Impl::Divider::below || target == Impl::Divider::mixer
                        ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::LeftRightResizeCursor);
@@ -1602,7 +1706,7 @@ void DrumsWorkspace::mouseMove (const juce::MouseEvent& e)
 void DrumsWorkspace::mouseDrag (const juce::MouseEvent& e)
 {
     auto& i = *impl_;
-    const auto r = workspace::arrange (getWidth(), getHeight(), i.layout);
+    const auto r = arrangedRegions();
     switch (i.drag)
     {
         case Impl::Divider::left: i.layout.leftWidth = juce::jlimit (196, 640, e.x - r.left.x); break;
@@ -1639,7 +1743,11 @@ void DrumsWorkspace::timerCallback()
     }
     for (int ch = 0; ch < 2; ++ch) i.telemetry.main[static_cast<std::size_t> (ch)] = i.processor.takeMainMeter (ch);
     i.mainLeft.push (i.telemetry.main[0]); i.mainRight.push (i.telemetry.main[1]);
+    i.kitLevelReadback.setText (i.kitLevel.getTextFromValue (i.kitLevel.getValue()), juce::dontSendNotification);
     i.steps.update(); i.song.update();
+    const bool songPlayback = i.processor.patterns().song().songMode;
+    i.transportPlayback[0].setToggleState (! songPlayback, juce::dontSendNotification);
+    i.transportPlayback[1].setToggleState (songPlayback, juce::dontSendNotification);
     if (i.followedSteps)
         i.followedSteps = StepTarget { i.steps.slot(), i.steps.variation(), i.steps.bar(), i.steps.selectedLane(), i.steps.selectionFirst(), i.steps.selectionLast(), i.steps.songBar() };
     if (i.steps.selectedLane() != i.selection.pad()) selectPad (i.steps.selectedLane());
@@ -1656,20 +1764,24 @@ void DrumsWorkspace::timerCallback()
 void DrumsWorkspace::resized()
 {
     auto& i = *impl_;
-    const auto boxes = workspace::arrange (getWidth(), getHeight(), i.layout);
+    const auto boxes = arrangedRegions();
     auto top = rectangle (boxes.top);
-    auto transport = top.removeFromBottom (36).reduced (0, 2);
+    auto transport = (productionFrame_ ? top.withY (top.getY() + 20).withHeight (46)
+                                       : top.removeFromBottom (36)).reduced (0, 4);
+    for (auto& button : i.transportPlayback) button.setBounds (transport.removeFromLeft (70).reduced (2));
     i.mode.setBounds (transport.removeFromLeft (120).reduced (2));
     i.pattern.setBounds (transport.removeFromLeft (104).reduced (2));
     i.top.setBounds (transport.reduced (8, 0));
-    i.workspaceMenu.setBounds (top.removeFromLeft (104).reduced (2));
-    i.generatorShortcut.setBounds (top.removeFromLeft (94).reduced (2));
-    i.presetsShortcut.setBounds (top.removeFromLeft (74).reduced (2));
+    if (productionFrame_) top = juce::Rectangle<int> (22, 24, getWidth() - 44, 36);
     i.split.setBounds (top.removeFromRight (108).reduced (2));
     i.maximise.setBounds (top.removeFromRight (56).reduced (2));
     i.secondary.setVisible (i.layout.split != workspace::Split::single);
     if (i.secondary.isVisible()) i.secondary.setBounds (top.removeFromRight (80).reduced (2));
     i.pin.setBounds (top.removeFromRight (44).reduced (2));
+    auto actions = productionFrame_ ? top.removeFromRight (296) : top;
+    i.workspaceMenu.setBounds (actions.removeFromLeft (104).reduced (2));
+    i.generatorShortcut.setBounds (actions.removeFromLeft (108).reduced (2));
+    i.presetsShortcut.setBounds (actions.removeFromLeft (84).reduced (2));
     i.leftDock.setBounds (rectangle (boxes.left)); i.rightDock.setBounds (rectangle (boxes.right));
     i.leftDock.resized(); i.rightDock.resized();
     // Match #160's 9px rack inset and 5px card gaps. Reserve scrollbar
@@ -1709,8 +1821,8 @@ void DrumsWorkspace::resized()
     {
         static constexpr const char* names[] { "STEP SEQUENCER", "SONG ARRANGER", "SOUND EDITOR", "SAMPLE EDITOR" };
         i.editorHeader.setText (names[static_cast<int> (i.layout.primary)], juce::dontSendNotification);
-        i.editorHeader.setBounds (editorBox.withHeight (32).reduced (8, 0));
-        i.primary.setBounds (editorBox.getRight() - 92, editorBox.getY() + 2, 88, 27);
+        i.editorHeader.setBounds (editorBox.withHeight (40).reduced (8, 0));
+        i.primary.setBounds (editorBox.getRight() - 92, editorBox.getY() + 6, 88, 27);
         i.primary.toFront (false);
     }
     const std::array<juce::Component*, 4> editors { &i.steps, &i.song, &i.sound, &i.sample };
@@ -1723,7 +1835,7 @@ void DrumsWorkspace::resized()
         viewport.setVisible (isPrimary || isSecondary);
         if (! viewport.isVisible()) continue;
         auto editorRegion = rectangle (isPrimary ? boxes.primary : boxes.secondary);
-        if (isPrimary) editorRegion.removeFromTop (32);
+        if (isPrimary) editorRegion.removeFromTop (40);
         viewport.setBounds (editorRegion);
         const int width = std::max (360, viewport.getWidth() - viewport.getScrollBarThickness());
         const std::array preferredHeights { 288, i.song.preferredHeightForWidth (width),
@@ -1734,16 +1846,32 @@ void DrumsWorkspace::resized()
     i.mixerTitle.setText ("MIXER / 16 PADS / 9 OUTPUTS / Main L-R", juce::dontSendNotification);
     auto mixerHeader = mixer.removeFromTop (24);
     const bool open = i.layout.mixer != workspace::MixerSize::collapsed;
-    i.mixerSize.setBounds (mixerHeader.removeFromRight (146).reduced (1));
+    for (int n = 2; n >= 0; --n)
+    {
+        auto& button = i.mixerModes[static_cast<std::size_t> (n)];
+        button.setBounds (mixerHeader.removeFromRight (64).reduced (1));
+        button.setToggleState (static_cast<int> (i.layout.mixer) == n, juce::dontSendNotification);
+    }
+    const bool pads = i.mixerView.getSelectedId() == 1;
+    for (int n = 1; n >= 0; --n)
+    {
+        auto& button = i.mixerBanks[static_cast<std::size_t> (n)];
+        button.setVisible (open && pads);
+        if (button.isVisible()) button.setBounds (mixerHeader.removeFromRight (52).reduced (1));
+        button.setToggleState (i.mixerBank.getSelectedId() == n + 1, juce::dontSendNotification);
+    }
     i.mixerView.setBounds (mixerHeader.removeFromRight (118).reduced (1));
-    i.mixerBank.setVisible (open && i.mixerView.getSelectedId() == 1);
-    if (i.mixerBank.isVisible()) i.mixerBank.setBounds (mixerHeader.removeFromRight (108).reduced (1));
     i.mixerTitle.setBounds (mixerHeader);
-    i.mixerViewport.setVisible (open); i.kitLevel.control->setVisible (open);
+    i.mixerViewport.setVisible (open); i.kitLevel.setVisible (open);
+    i.kitLevelLabel.setVisible (open); i.kitLevelReadback.setVisible (open);
     i.mainLeft.setVisible (open); i.mainRight.setVisible (open);
-    i.mainRight.setBounds (mixer.removeFromRight (8).reduced (1));
-    i.mainLeft.setBounds (mixer.removeFromRight (8).reduced (1));
-    i.kitLevel.control->setBounds (mixer.removeFromRight (78));
+    auto mainSection = mixer.removeFromRight (156).reduced (4);
+    i.kitLevelLabel.setBounds (mainSection.removeFromTop (22));
+    i.mainRight.setBounds (mainSection.removeFromRight (8).reduced (1));
+    i.mainLeft.setBounds (mainSection.removeFromRight (8).reduced (1));
+    auto levelColumn = mainSection.removeFromLeft (54);
+    i.kitLevelReadback.setBounds (levelColumn.removeFromBottom (14));
+    i.kitLevel.setBounds (levelColumn.reduced (3));
     i.mixerViewport.setBounds (mixer);
     auto* mixerPage = i.mixerView.getSelectedId() == 2 ? &i.returnContent : &i.mixerContent;
     if (i.mixerViewport.getViewedComponent() != mixerPage) i.mixerViewport.setViewedComponent (mixerPage, false);

@@ -261,6 +261,13 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& p = owner_.shown_;
+        const auto kit = owner_.processor_.kitStore().snapshot();
+        static const juce::Colour laneColours[] { juce::Colour (0xffdcb076), juce::Colour (0xffcd9788),
+            juce::Colour (0xffcd9788), juce::Colour (0xff82bcae), juce::Colour (0xff82bcae),
+            juce::Colour (0xff97a8d3), juce::Colour (0xffc79586), juce::Colour (0xff82bcae),
+            juce::Colour (0xffb49ace), juce::Colour (0xffb49ace), juce::Colour (0xffb49ace),
+            juce::Colour (0xffb49ace), juce::Colour (0xffb49ace), juce::Colour (0xffb49ace),
+            juce::Colour (0xffb49ace), juce::Colour (0xffb49ace) };
         const float h = static_cast<float> (gridHeight()) / static_cast<float> (rows());
         g.setFont (vox::ui::typography::valueText().withHeight (juce::jlimit (9.0f, 12.0f, h * 0.85f)));
         for (int row = 0; row < rows(); ++row)
@@ -268,9 +275,14 @@ public:
             const int lane = firstLane() + row;
             const float y = static_cast<float> (rulerHeight()) + h * static_cast<float> (row);
             const bool laneOn = owner_.processor_.state().getRawParameterValue ("drm.seq.lane." + juce::String (padPrefix (lane).substr (4)))->load() >= 0.5f;
+            auto identity = juce::Rectangle<float> (0.0f, y, nameWidth - 3.0f, h);
+            g.setColour (lane == owner_.lane_ ? juce::Colour (0xff393534) : juce::Colour (0xff20242d));
+            g.fillRect (identity.reduced (0.5f));
+            g.setColour (laneColours[lane].withAlpha (laneOn ? 1.0f : 0.35f));
+            g.fillEllipse (identity.getX() + 6.0f, identity.getCentreY() - 2.5f, 5.0f, 5.0f);
             g.setColour (lane == owner_.lane_ ? c::text : (laneOn ? c::textSecondary : c::textMuted));
-            g.drawText (juce::String (lane + 1) + " " + padName (lane), juce::Rectangle<float> (0.0f, y, nameWidth - 4.0f, h),
-                        juce::Justification::centredLeft, true);
+            g.drawFittedText (juce::String (lane + 1) + " " + modelName (kit.pads[static_cast<std::size_t> (lane)].model),
+                              identity.withTrimmedLeft (15.0f).getSmallestIntegerContainer(), juce::Justification::centredLeft, 1);
             const auto t = p.timing (lane, owner_.bar_);
             int s = 0;
             for (int beat = 0; beat < t.beats(); ++beat)
@@ -289,12 +301,6 @@ public:
                 if (cellValue.on)
                 {
                     const float alpha = laneOn ? 0.3f + 0.7f * static_cast<float> (cellValue.velocity) / 127.0f : 0.25f;
-                    static const juce::Colour laneColours[] { juce::Colour (0xffdcb076), juce::Colour (0xffcd9788),
-                        juce::Colour (0xffcd9788), juce::Colour (0xff82bcae), juce::Colour (0xff82bcae),
-                        juce::Colour (0xff97a8d3), juce::Colour (0xffc79586), juce::Colour (0xff82bcae),
-                        juce::Colour (0xffb49ace), juce::Colour (0xffb49ace), juce::Colour (0xffb49ace),
-                        juce::Colour (0xffb49ace), juce::Colour (0xffb49ace), juce::Colour (0xffb49ace),
-                        juce::Colour (0xffb49ace), juce::Colour (0xffb49ace) };
                     g.setColour (laneColours[lane].withAlpha (alpha));
                     // Probability below 100 %: the step fills only that share.
                     auto fill = r.reduced (1.0f);
@@ -316,6 +322,16 @@ public:
                         g.setColour (c::text);
                         g.fillEllipse (r.getCentreX() - 1.5f, r.getCentreY() - 1.5f, 3.0f, 3.0f);
                     }
+                }
+                if (cellValue.locked && r.getWidth() >= 5.0f)
+                {
+                    g.setColour (juce::Colour (0xffffc474));
+                    g.fillRect (r.getRight() - 3.0f, r.getY() + 1.0f, 2.0f, juce::jmin (4.0f, r.getHeight() - 2.0f));
+                }
+                if (playing)
+                {
+                    g.setColour (juce::Colours::white.withAlpha (0.45f));
+                    g.drawRoundedRectangle (r, 2.0f, 0.8f);
                 }
                 if (lane == owner_.lane_ && s >= owner_.selectionFirst_ && s <= owner_.selectionLast_)
                 {
@@ -1285,7 +1301,7 @@ void PatternEditor::resized()
         for (auto* button : { dup_.get(), clear_.get(), seed_.get() }) put (*button, 60);
         if (parameterLanesEnabled_) put (*parameterLanesButton_, 70);
         put (*lanes_, 70); put (*abLabel_, 120);
-        area.removeFromTop (y + 28 + sp::xs);
+        area.removeFromTop (y + 36 + sp::xs);
         auto bottom = area.removeFromBottom (contextInspector_ ? 30 : 118);
         auto actions = bottom.removeFromBottom (30);
         if (! contextInspector_)
@@ -1303,7 +1319,7 @@ void PatternEditor::resized()
         return;
     }
     // Top: bar selector, grid size, bar actions, position.
-    auto top = area.removeFromTop (28);
+    auto top = area.removeFromTop (36).withHeight (28);
     for (auto& b : bars_)
         b->setBounds (top.removeFromLeft (28).reduced (1));
     top.removeFromLeft (sp::sm);

@@ -31,6 +31,8 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+    // Production Drums owns the heading so actions share the approved header row.
+    void setInProductionFrame (bool enabled) { productionFrame_ = enabled; }
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -77,6 +79,9 @@ private:
     void showDockMenu (layout::Type, unsigned, layout::Byte, juce::Component&);
     void handlePanelDrag (layout::Byte, juce::Point<int>, bool);
     bool commitDockDocument (std::optional<layout::Document>);
+    workspace::Regions arrangedRegions() const noexcept;
+    static constexpr int productionHeaderHeight = 72;
+    bool productionFrame_ = false;
     struct Impl;
     std::unique_ptr<Impl> impl_;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DrumsWorkspace)
