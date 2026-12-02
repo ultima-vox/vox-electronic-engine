@@ -2456,6 +2456,10 @@ int main (int argc, char** argv)
                 face.setState (juce::Button::buttonOver); captureRack ("native-pad-grid-hover.png");
                 face.setState (juce::Button::buttonDown); captureRack ("native-pad-grid-pressed.png");
                 face.setState (juce::Button::buttonNormal);
+                check (processor->audition (0, 110), "real pad audition is queued for hit evidence");
+                block (*processor); ui->pollForTesting();
+                check ((ui->telemetry().hits & 1u) != 0, "hit evidence uses an actual processed audition");
+                captureRack ("native-pad-grid-actual-hit.png");
                 auto* mute = processor->state().getParameter ("drm.p01.mute");
                 auto* solo = processor->state().getParameter ("drm.p01.solo");
                 if (mute && solo)
