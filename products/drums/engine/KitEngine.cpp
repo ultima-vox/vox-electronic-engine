@@ -1074,6 +1074,7 @@ void KitEngine::process (const KitSettings& settings, const Outputs& out, std::u
     sanitize (s.safe);
     const KitSettings& kit = s.safe;
     sequencerHits_ = 0;
+    triggerVelocity_.fill (0);
     padPeak_.fill (0.0f);
     soundOff_ = panic;
     soundOffFrame_ = panic ? 0 : -1;
@@ -1169,6 +1170,7 @@ void KitEngine::process (const KitSettings& settings, const Outputs& out, std::u
                             g = 1.0;
                     }
                     s.trigger (kit, samples, pad, hits[pad]);
+                    triggerVelocity_[static_cast<std::size_t> (pad)] = static_cast<std::uint8_t> (hits[pad]);
                 }
             }
 

@@ -1,0 +1,78 @@
+[0/2] Re-checking globbed directories...
+[1/3] Building CXX object tests/suite/CMakeFiles/suite_drums_workspace_tests.dir/DrumsWorkspaceTests.cpp.o
+In file included from /workspace/vox-beatmaking/products/drums/DrumsVisual.h:6,
+                 from /workspace/vox-beatmaking/products/drums/PatternEditor.h:23,
+                 from /workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:4:
+/workspace/vox-beatmaking/libs/vox-ui/VoxLookAndFeel.h: In member function ‘virtual void vox::ui::VoxLookAndFeel::drawResizableFrame(juce::Graphics&, int, int, const juce::BorderSize<int>&)’:
+/workspace/vox-beatmaking/libs/vox-ui/VoxLookAndFeel.h:72:51: warning: unused parameter ‘w’ [-Wunused-parameter]
+   72 |     void drawResizableFrame (juce::Graphics&, int w, int h,
+      |                                               ~~~~^
+/workspace/vox-beatmaking/libs/vox-ui/VoxLookAndFeel.h:72:58: warning: unused parameter ‘h’ [-Wunused-parameter]
+   72 |     void drawResizableFrame (juce::Graphics&, int w, int h,
+      |                                                      ~~~~^
+/workspace/vox-beatmaking/products/drums/DrumsVisual.h: In member function ‘virtual void vox::drums::DrumsButton::paintButton(juce::Graphics&, bool, bool)’:
+/workspace/vox-beatmaking/products/drums/DrumsVisual.h:55:20: warning: declaration of ‘type’ shadows a member of ‘vox::drums::DrumsButton’ [-Wshadow]
+   55 |         const auto type = getType();
+      |                    ^~~~
+In file included from /workspace/vox-beatmaking/libs/vox-ui/VoxComponents.h:5,
+                 from /workspace/vox-beatmaking/products/drums/DrumsPages.h:16,
+                 from /workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:3:
+/workspace/vox-beatmaking/libs/vox-ui/components/VoxButton.h:23:10: note: shadowed declaration is here
+   23 |     Type type = Type::Secondary;
+      |          ^~~~
+/workspace/vox-beatmaking/products/drums/DrumsVisual.h:69:20: warning: declaration of ‘text’ shadows a member of ‘vox::drums::DrumsButton’ [-Wshadow]
+   69 |         const auto text = type == Type::Danger ? juce::Colour (0xffff9292) : type == Type::Primary ? juce::Colour (0xff19150f) : selected ? visual::accent : visual::text;
+      |                    ^~~~
+In file included from /workspace/vox-build/_deps/juce-src/modules/juce_gui_basics/juce_gui_basics.h:239,
+                 from /workspace/vox-build/_deps/juce-src/modules/juce_gui_extra/juce_gui_extra.h:68,
+                 from /workspace/vox-build/_deps/juce-src/modules/juce_audio_processors/juce_audio_processors.h:65,
+                 from /workspace/vox-beatmaking/products/drums/DrumsWorkspace.h:5,
+                 from /workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:1:
+/workspace/vox-build/_deps/juce-src/modules/juce_gui_basics/buttons/juce_Button.h:514:12: note: shadowed declaration is here
+  514 |     String text;
+      |            ^~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp: In function ‘void {anonymous}::testSurfaces()’:
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:126:39: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  126 |             check (next->getMinimum() == old->getMinimum() && next->getMaximum() == old->getMaximum()
+      |                    ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:126:82: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  126 |             check (next->getMinimum() == old->getMinimum() && next->getMaximum() == old->getMaximum()
+      |                                                               ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:127:43: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  127 |                    && next->getInterval() == old->getInterval(), juce::String ("port retains exact range/step ") + name);
+      |                       ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:158:56: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  158 |     check (sound.structuralSlider ("fine")->getValue() == 17 && std::abs (sample.structuralSlider ("sample_level")->getValue() - 0.7) < 0.001,
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:203:120: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  203 |     check (std::abs (p->kitStore().pad (4).players[1].start - 0.4f) < 0.002f && p->kitStore().pad (6).players[0].start == 0,
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp: In lambda function:
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:234:14: warning: declaration of ‘settings’ shadows a previous local [-Wshadow]
+  234 |         auto settings = p->kitStore().pad (6); settings.character = 0.33f; p->kitStore().setPad (6, settings);
+      |              ^~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:151:16: note: shadowed declaration is here
+  151 |     const auto settings = p->kitStore().pad (4);
+      |                ^~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp: In function ‘void {anonymous}::test()’:
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:358:95: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  358 |     check (std::abs (plain (*p, "drm.p04.pan") - 0.63f) < 0.001f && plain (*p, "drm.p08.pan") == other,
+      |                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:394:38: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  394 |     check (plain (*p, "drm.p04.pan") == pinnedBefore, "selection during drag never redirects the active gesture");
+      |            ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:405:57: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  405 |     check (p->takeHitMask() == 0 && p->takePadMeter (0) == 0.0f, "coordinator consumes processor telemetry exactly once");
+      |                                     ~~~~~~~~~~~~~~~~~~~~^~~~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:410:65: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+  410 |     check (ui->telemetry().hits == 0 && ui->telemetry().pads[0] == 0.0f, "next tick has no fabricated audio activity");
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp: In function ‘void {anonymous}::testFreshProductionWorkflows()’:
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:938:26: warning: declaration of ‘frame’ shadows a previous local [-Wshadow]
+  938 |                 for (int frame = 0; frame < 96000; frame += 128)
+      |                          ^~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:863:11: note: shadowed declaration is here
+  863 |     auto* frame = dynamic_cast<vox::suite::SuiteEditor*> (editor.get());
+      |           ^~~~~
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:1016:92: warning: comparing floating-point with ‘==’ or ‘!=’ is unsafe [-Wfloat-equal]
+ 1016 |     check (p->patterns().song().songMode == originalSongMode && plain (*p, "drm.seq.mode") == originalTransportMode,
+      |                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~
+[2/3] Linking CXX executable tests/suite/suite_drums_workspace_tests

@@ -353,6 +353,13 @@ StoredPattern PatternStore::alternate (int index) const
     return alternates_[static_cast<std::size_t> (std::clamp (index, 0, slotCount - 1))];
 }
 
+void PatternStore::copyAlternate (int index, StoredPattern& out, std::uint64_t& generation) const
+{
+    const juce::SpinLock::ScopedLockType sl (lock_);
+    out = alternates_[static_cast<std::size_t> (std::clamp (index, 0, slotCount - 1))];
+    generation = generation_.load();
+}
+
 void PatternStore::setAlternate (int index, const StoredPattern& pattern)
 {
     if (index < 0 || index >= slotCount)
@@ -413,6 +420,20 @@ void PatternStore::setSlot (int index, const StoredPattern& pattern)
     slots_[static_cast<std::size_t> (index)] = pattern;
     slotGeneration_[static_cast<std::size_t> (index)] = g;
     generation_.store (g);
+}
+
+bool PatternStore::setSlotIfUnchanged (int index, bool alternate, const StoredPattern& pattern, std::uint64_t expected)
+{
+    if (index < 0 || index >= slotCount) return false;
+    if (const auto hook = beforeCommitForTesting) hook();
+    const juce::SpinLock::ScopedLockType sl (lock_);
+    if (generation_.load() != expected) return false;
+    const auto at = static_cast<std::size_t> (index);
+    const auto g = expected + 1;
+    (alternate ? alternates_ : slots_)[at] = pattern;
+    (alternate ? alternateGeneration_ : slotGeneration_)[at] = g;
+    generation_.store (g);
+    return true;
 }
 
 void PatternStore::setAll (const std::array<StoredPattern, slotCount>& slots)
@@ -581,6 +602,14 @@ bool PatternHistory::amendLastSong (const SongData& after)
     return true;
 }
 
+bool PatternHistory::amendLastAlternate (int slot, const StoredPattern& after)
+{
+    if (undo_.empty() || ! redo_.empty() || undo_.back()->slot != slot || ! undo_.back()->alternate
+        || undo_.back()->hasSong || undo_.back()->allBefore != nullptr) return false;
+    undo_.back()->afterB = after;
+    return true;
+}
+
 int PatternHistory::undo (PatternStore& store)
 {
     if (undo_.empty())
@@ -599,6 +628,10 @@ int PatternHistory::undo (PatternStore& store)
         roleSink_ (e->rolesBefore);
     if (e->hasSettings && settingsSink_)
         settingsSink_ (e->settingsBefore);
+    if (e->hasGeneratorSeed && seedSink_)
+        seedSink_ (e->seedBefore);
+    if (e->hasGeneratorLaneLocks && laneLocksSink_)
+        laneLocksSink_ (e->laneLocksBefore);
     const int slot = e->slot;
     redo_.push_back (std::move (e));
     return slot;
@@ -622,6 +655,10 @@ int PatternHistory::redo (PatternStore& store)
         roleSink_ (e->rolesAfter);
     if (e->hasSettings && settingsSink_)
         settingsSink_ (e->settingsAfter);
+    if (e->hasGeneratorSeed && seedSink_)
+        seedSink_ (e->seedAfter);
+    if (e->hasGeneratorLaneLocks && laneLocksSink_)
+        laneLocksSink_ (e->laneLocksAfter);
     const int slot = e->slot;
     undo_.push_back (std::move (e));
     return slot;

@@ -279,6 +279,10 @@ public:
     // generation; review 6745483562).
     void copySlot (int index, StoredPattern& out, std::uint64_t& generation) const;
     void setSlot (int index, const StoredPattern& pattern);
+    // Message-thread scoped editors: refuse a stale snapshot atomically with
+    // the write. Same canonical data/generation as setSlot/setAlternate.
+    bool setSlotIfUnchanged (int index, bool alternate, const StoredPattern&, std::uint64_t expectedGeneration);
+    bool setSongIfUnchanged (const SongData&, std::uint64_t expectedGeneration);
     void setAll (const std::array<StoredPattern, slotCount>& slots);
     void copyAll (std::array<StoredPattern, slotCount>& out) const;
 
@@ -286,6 +290,7 @@ public:
     // slot (A); swapping exchanges A and B. Saved with the slots (DSEQ).
     StoredPattern alternate (int index) const;   // tests
     void copyAlternate (int index, StoredPattern& out) const;
+    void copyAlternate (int index, StoredPattern& out, std::uint64_t& generation) const;
     void setAlternate (int index, const StoredPattern& pattern);
     void copyAlternates (std::array<StoredPattern, slotCount>& out) const;
     void setAlternates (const std::array<StoredPattern, slotCount>& alternates);
@@ -391,15 +396,22 @@ public:
         // the eight values in style::Param order, applied through setSettingsSink.
         bool hasSettings = false;
         std::array<float, 8> settingsBefore {}, settingsAfter {};
+        bool hasGeneratorSeed = false;
+        std::uint32_t seedBefore = 0, seedAfter = 0;
+        bool hasGeneratorLaneLocks = false;
+        std::uint16_t laneLocksBefore = 0, laneLocksAfter = 0;
     };
     // Where undo/redo of a role edit goes (the processor's roles).
     void setRoleSink (std::function<void (const PadRoles&)> sink) { roleSink_ = std::move (sink); }
     // Where undo/redo of a settings edit goes (the processor's generator values).
     void setSettingsSink (std::function<void (const std::array<float, 8>&)> sink) { settingsSink_ = std::move (sink); }
+    void setSeedSink (std::function<void (std::uint32_t)> sink) { seedSink_ = std::move (sink); }
+    void setLaneLocksSink (std::function<void (std::uint16_t)> sink) { laneLocksSink_ = std::move (sink); }
     void push (std::unique_ptr<Entry> entry);
     // Replaces the newest entry's result (one knob drag = one undo step);
     // false if there is none for `slot` or it can be redone instead.
     bool amendLast (int slot, const StoredPattern& after);
+    bool amendLastAlternate (int slot, const StoredPattern& after);
     bool amendLastSong (const SongData& after);   // the same for a song edit
     bool canUndo() const noexcept { return ! undo_.empty(); }
     bool canRedo() const noexcept { return ! redo_.empty(); }
@@ -417,6 +429,8 @@ private:
     std::vector<std::unique_ptr<Entry>> undo_, redo_;
     std::function<void (const PadRoles&)> roleSink_;
     std::function<void (const std::array<float, 8>&)> settingsSink_;
+    std::function<void (std::uint32_t)> seedSink_;
+    std::function<void (std::uint16_t)> laneLocksSink_;
 };
 
 } // namespace vox::drums

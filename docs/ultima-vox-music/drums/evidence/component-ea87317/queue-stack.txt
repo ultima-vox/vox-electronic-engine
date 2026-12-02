@@ -1,0 +1,62 @@
+(anonymous namespace)::AssertionTraceBuffer::overflow(int)
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:46 (discriminator 1)
+juce::Logger::outputDebugString(juce::String const&)
+/workspace/vox-build/_deps/juce-src/modules/juce_core/native/juce_SystemStats_linux.cpp:60
+juce::logAssertion(char const*, int)
+/workspace/vox-build/_deps/juce-src/modules/juce_core/logging/juce_Logger.cpp:69 (discriminator 3)
+juce::InternalMessageQueue::postMessage(juce::MessageManager::MessageBase*)
+/workspace/vox-build/_deps/juce-src/modules/juce_events/native/juce_Messaging_linux.cpp:87 (discriminator 1)
+juce::MessageManager::postMessageToSystemQueue(juce::MessageManager::MessageBase*)
+/workspace/vox-build/_deps/juce-src/modules/juce_events/native/juce_Messaging_linux.cpp:338
+juce::MessageManager::MessageBase::post()
+/workspace/vox-build/_deps/juce-src/modules/juce_events/messages/juce_MessageManager.cpp:85 (discriminator 1)
+juce::AsyncUpdater::triggerAsyncUpdate()
+/workspace/vox-build/_deps/juce-src/modules/juce_events/broadcasters/juce_AsyncUpdater.cpp:81 (discriminator 2)
+juce::Value::ValueSource::sendChangeMessage(bool)
+/workspace/vox-build/_deps/juce-src/modules/juce_data_structures/values/juce_Value.cpp:73
+juce::SimpleValueSource::setValue(juce::var const&)
+/workspace/vox-build/_deps/juce-src/modules/juce_data_structures/values/juce_Value.cpp:100
+juce::Value::operator=(juce::var const&)
+/workspace/vox-build/_deps/juce-src/modules/juce_data_structures/values/juce_Value.cpp:183
+juce::Slider::Pimpl::setValue(double, juce::NotificationType)
+/workspace/vox-build/_deps/juce-src/modules/juce_gui_basics/widgets/juce_Slider.cpp:232 (discriminator 2)
+juce::Slider::Pimpl::updateRange()
+/workspace/vox-build/_deps/juce-src/modules/juce_gui_basics/widgets/juce_Slider.cpp:168
+juce::Slider::Pimpl::setNormalisableRange(juce::NormalisableRange<double>)
+/workspace/vox-build/_deps/juce-src/modules/juce_gui_basics/widgets/juce_Slider.cpp:190
+juce::Slider::setNormalisableRange(juce::NormalisableRange<double>)
+/workspace/vox-build/_deps/juce-src/modules/juce_gui_basics/widgets/juce_Slider.cpp:1592 (discriminator 4)
+juce::SliderParameterAttachment::SliderParameterAttachment(juce::RangedAudioParameter&, juce::Slider&, juce::UndoManager*)
+/workspace/vox-build/_deps/juce-src/modules/juce_audio_processors/utilities/juce_ParameterAttachments.cpp:169 (discriminator 4)
+std::__detail::_MakeUniq<juce::SliderParameterAttachment>::__single_object std::make_unique<juce::SliderParameterAttachment, juce::RangedAudioParameter&, juce::Slider&, juce::UndoManager* const&>(juce::RangedAudioParameter&, juce::Slider&, juce::UndoManager* const&)
+/usr/include/c++/14/bits/unique_ptr.h:1077 (discriminator 2)
+std::unique_ptr<juce::SliderParameterAttachment, std::default_delete<juce::SliderParameterAttachment> > juce::makeAttachment<juce::SliderParameterAttachment, juce::Slider>(juce::AudioProcessorValueTreeState const&, juce::String const&, juce::Slider&)
+/workspace/vox-build/_deps/juce-src/modules/juce_audio_processors/utilities/juce_AudioProcessorValueTreeState.cpp:487
+juce::AudioProcessorValueTreeState::SliderAttachment::SliderAttachment(juce::AudioProcessorValueTreeState&, juce::String const&, juce::Slider&)
+/workspace/vox-build/_deps/juce-src/modules/juce_audio_processors/utilities/juce_AudioProcessorValueTreeState.cpp:496 (discriminator 1)
+std::__detail::_MakeUniq<juce::AudioProcessorValueTreeState::SliderAttachment>::__single_object std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment, juce::AudioProcessorValueTreeState&, juce::String const&, juce::Slider&>(juce::AudioProcessorValueTreeState&, juce::String const&, juce::Slider&)
+/usr/include/c++/14/bits/unique_ptr.h:1077 (discriminator 2)
+vox::drums::PadControlSurface::Impl::context(int, int, bool)
+/workspace/vox-beatmaking/products/drums/PadControlSurface.cpp:202 (discriminator 2)
+vox::drums::PadControlSurface::Impl::Impl(vox::drums::PadControlSurface&, vox::drums::DrumsProcessor&, vox::drums::PadControlSurface::Group)
+/workspace/vox-beatmaking/products/drums/PadControlSurface.cpp:175
+std::__detail::_MakeUniq<vox::drums::PadControlSurface::Impl>::__single_object std::make_unique<vox::drums::PadControlSurface::Impl, vox::drums::PadControlSurface&, vox::drums::DrumsProcessor&, vox::drums::PadControlSurface::Group&>(vox::drums::PadControlSurface&, vox::drums::DrumsProcessor&, vox::drums::PadControlSurface::Group&)
+/usr/include/c++/14/bits/unique_ptr.h:1077 (discriminator 2)
+vox::drums::PadControlSurface::PadControlSurface(vox::drums::DrumsProcessor&, vox::drums::PadControlSurface::Group)
+/workspace/vox-beatmaking/products/drums/PadControlSurface.cpp:413 (discriminator 2)
+vox::drums::DrumsWorkspace::Impl::Impl(vox::drums::DrumsWorkspace&, vox::drums::DrumsProcessor&)
+/workspace/vox-beatmaking/products/drums/DrumsWorkspace.cpp:696 (discriminator 1)
+std::__detail::_MakeUniq<vox::drums::DrumsWorkspace::Impl>::__single_object std::make_unique<vox::drums::DrumsWorkspace::Impl, vox::drums::DrumsWorkspace&, vox::drums::DrumsProcessor&>(vox::drums::DrumsWorkspace&, vox::drums::DrumsProcessor&)
+/usr/include/c++/14/bits/unique_ptr.h:1077 (discriminator 2)
+vox::drums::DrumsWorkspace::DrumsWorkspace(vox::drums::DrumsProcessor&)
+/workspace/vox-beatmaking/products/drums/DrumsWorkspace.cpp:958 (discriminator 2)
+std::__detail::_MakeUniq<vox::drums::DrumsWorkspace>::__single_object std::make_unique<vox::drums::DrumsWorkspace, vox::drums::DrumsProcessor&>(vox::drums::DrumsProcessor&)
+/usr/include/c++/14/bits/unique_ptr.h:1077 (discriminator 2)
+vox::drums::DrumsProcessor::createEditor()
+/workspace/vox-beatmaking/products/drums/Processor.cpp:1160
+juce::AudioProcessor::createEditorAndMakeActive()
+/workspace/vox-build/_deps/juce-src/modules/juce_audio_processors_headless/processors/juce_AudioProcessor.cpp:919 (discriminator 1)
+main
+/workspace/vox-beatmaking/tests/suite/DrumsWorkspaceTests.cpp:2298 (discriminator 1)
+_start
+??:?
