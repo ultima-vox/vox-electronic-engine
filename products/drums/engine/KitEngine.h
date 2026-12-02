@@ -310,6 +310,9 @@ public:
 
     // Pads triggered by the sequencer in the last process() (bit n = pad n).
     std::uint32_t sequencerHits() const noexcept { return sequencerHits_; }
+    // Last actual trigger velocity per pad in this process call, before
+    // velocity sensitivity. Zero means no trigger. Fixed-size telemetry only.
+    std::uint8_t triggerVelocity (int pad) const noexcept { return triggerVelocity_[static_cast<std::size_t> (pad & 15)]; }
     // The sequencer hits of the last process() call, by frame offset (tests,
     // export parity): count and hit i. A block over 8192 frames reports its
     // last 8192-frame chunk only.
@@ -323,6 +326,7 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
     std::uint32_t sequencerHits_ = 0;
+    std::array<std::uint8_t, padCount> triggerVelocity_ {};
     std::array<float, padCount> padPeak_ {};
     bool soundOff_ = false;
     int soundOffFrame_ = -1;

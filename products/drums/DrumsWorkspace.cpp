@@ -276,13 +276,13 @@ public:
         peak_.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (mute); addAndMakeVisible (solo);
     }
-    void update (bool selected, float peak, bool hitNow)
+    void update (bool selected, float peak, std::uint32_t velocity)
     {
         select.setToggleState (selected, juce::dontSendNotification);
         hit.setToggleState (selected, juce::dontSendNotification);
         refreshLabel();
         peak_.push (peak);
-        active_ = hitNow ? 1.0f : active_ * 0.72f;
+        active_ = velocity != 0 ? static_cast<float> (velocity) / 127.0f : active_ * 0.72f;
         hit.activity = active_; hit.muted = mute.getToggleState(); hit.soloed = solo.getToggleState(); hit.repaint();
         repaint();
     }
@@ -1837,14 +1837,15 @@ void DrumsWorkspace::timerCallback()
     // even when its asynchronous change notification is still queued.
     if (i.layoutEpoch != i.processor.patternEpoch()) readLayout();
     // Exactly one consumer per timer tick, shared by every view. Paint and
-    // selection never exchange processor meters. Hit mask carries no velocity.
+    // selection never exchange processor meters or per-pad hit velocities.
     i.telemetry.hits = i.processor.takeHitMask();
     i.telemetry.outputs = i.processor.activeOutputs();
     for (int pad = 0; pad < 16; ++pad)
     {
         const auto n = static_cast<std::size_t> (pad);
         i.telemetry.pads[n] = i.processor.takePadMeter (pad);
-        i.pads[n]->update (i.selection.pad() == pad, i.telemetry.pads[n], (i.telemetry.hits & (1u << pad)) != 0);
+        i.telemetry.velocities[n] = i.processor.takeHitVelocity (pad);
+        i.pads[n]->update (i.selection.pad() == pad, i.telemetry.pads[n], i.telemetry.velocities[n]);
         i.strips[n]->update (i.telemetry.pads[n], i.telemetry.outputs, i.selection.pad() == pad);
     }
     for (int ch = 0; ch < 2; ++ch) i.telemetry.main[static_cast<std::size_t> (ch)] = i.processor.takeMainMeter (ch);

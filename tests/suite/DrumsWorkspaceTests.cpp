@@ -79,6 +79,28 @@ void block (vox::drums::DrumsProcessor& p)
 void press (juce::Button& b) { if (b.onClick) b.onClick(); }
 void pump() { juce::MessageManager::getInstance()->runDispatchLoopUntil (20); }
 
+void testVelocityTelemetry()
+{
+    auto p = std::make_unique<vox::drums::DrumsProcessor>();
+    p->prepareToPlay (48000, 128);
+    p->state().getParameter ("drm.seq.mode")->setValueNotifyingHost (0.0f);
+    juce::AudioBuffer<float> audio (p->getTotalNumOutputChannels(), 128);
+    juce::MidiBuffer midi;
+    const int note = p->kitStore().pad (0).note;
+    midi.addEvent (juce::MidiMessage::noteOn (1, note, juce::uint8 (37)), 0);
+    audio.clear(); p->processBlock (audio, midi);
+    check (p->takeHitVelocity (0) == 37 && p->takeHitVelocity (0) == 0,
+           "host MIDI velocity reflects the real trigger and drains once");
+    check (p->audition (0, 111), "velocity fixture queues audition");
+    block (*p);
+    check (p->takeHitVelocity (0) == 111, "audition velocity reaches telemetry unchanged");
+    p->state().getParameter ("drm.p01.mute")->setValueNotifyingHost (1.0f);
+    check (p->audition (0, 99), "muted audition queues");
+    block (*p);
+    check (p->takeHitVelocity (0) == 0, "muted pad does not publish a fabricated trigger");
+    p->releaseResources();
+}
+
 void checkToolLayout (juce::Component& page)
 {
     std::vector<juce::Component*> inputs;
@@ -403,12 +425,19 @@ void test()
     press (ui->padHitButton (0)); block (*p); ui->pollForTesting();
     check (ui->selection().pad() == 7, "audition preserves selection");
     check ((ui->telemetry().hits & 1u) != 0 && ui->telemetry().pads[0] > 0.0f, "audition produces actual hit and measured audio peak");
+    check (ui->telemetry().velocities[0] == 110 && p->takeHitVelocity (0) == 0,
+           "coordinator consumes the real audition velocity once");
     check (p->takeHitMask() == 0 && p->takePadMeter (0) == 0.0f, "coordinator consumes processor telemetry exactly once");
     const auto snapshot = ui->telemetry();
     ui->selectPad (2); ui->repaint();
     check (ui->telemetry().hits == snapshot.hits && ui->telemetry().pads == snapshot.pads, "selection and painting do not consume meters");
     ui->pollForTesting();
     check (ui->telemetry().hits == 0 && ui->telemetry().pads[0] == 0.0f, "next tick has no fabricated audio activity");
+    check (p->audition (0, 29), "low-velocity audition queues");
+    block (*p); ui->pollForTesting();
+    check (ui->telemetry().velocities[0] == 29, "pad feedback retains the actual low MIDI velocity");
+    ui->pollForTesting();
+    check (ui->telemetry().velocities[0] == 0, "velocity telemetry drains without a fabricated repeat");
 
     const char* shots = std::getenv ("VOX_WORKSPACE_SCREENSHOTS");
     juce::MemoryBlock stateBeforeLayout;
@@ -2531,6 +2560,7 @@ int main (int argc, char** argv)
         std::printf ("Production visual smoke: %d failures\n", failures);
         return failures == 0 ? 0 : 1;
     }
+    testVelocityTelemetry();
     testSurfaces();
     pump();
     testRolesUI();

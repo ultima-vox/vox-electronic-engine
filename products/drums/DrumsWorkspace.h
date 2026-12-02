@@ -22,6 +22,7 @@ class DrumsWorkspace final : public juce::Component, public juce::DragAndDropCon
 public:
     struct Telemetry {
         std::array<float, 16> pads {};
+        std::array<std::uint32_t, 16> velocities {};
         std::array<float, 2> main {};
         std::uint32_t hits = 0, outputs = 0;
     };

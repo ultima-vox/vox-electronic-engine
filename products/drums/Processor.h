@@ -205,6 +205,7 @@ public:
     // Pads that sounded since the last call (bit n = pad n), host MIDI and
     // sequencer hits; for the editor's pad lights.
     std::uint32_t takeHitMask() noexcept { return hitMask_.exchange (0, std::memory_order_acq_rel); }
+    std::uint32_t takeHitVelocity (int pad) noexcept { return hitVelocity_[static_cast<std::size_t> (pad & 15)].exchange (0, std::memory_order_relaxed); }
     double lastPpq() const noexcept { return lastPpq_.load (std::memory_order_relaxed); }
     bool transportPlaying() const noexcept { return playing_.load (std::memory_order_relaxed); }
     // PR 137 §10.4: the bar lines of the last block (the host's, or counted
@@ -305,6 +306,10 @@ private:
 
     std::atomic<bool> panicPending_ { false };
     std::atomic<std::uint32_t> hitMask_ { 0 };
+    // Single audio-thread writer; UI consumes the last trigger since its last
+    // poll. No allocation, locks, spin loop or changes to audio output.
+    static_assert (std::atomic<std::uint32_t>::is_always_lock_free);
+    std::array<std::atomic<std::uint32_t>, 16> hitVelocity_ {};
     std::atomic<double> lastPpq_ { 0.0 };
     std::atomic<bool> playing_ { false };
     std::atomic<std::int64_t> barStartTick_ { 0 }, barIndex_ { 0 };

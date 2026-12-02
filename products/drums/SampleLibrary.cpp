@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <mutex>
 
 namespace vox::drums {
 namespace {
@@ -84,16 +83,6 @@ struct Reader {
     }
 };
 
-juce::AudioFormatManager& formats()
-{
-    // Message/host threads and the decoder thread; registerBasicFormats is
-    // done once, and creating readers is thread safe.
-    static juce::AudioFormatManager manager;
-    static std::once_flag registered;
-    std::call_once (registered, [] { manager.registerBasicFormats(); });
-    return manager;
-}
-
 juce::String padLabel (int slot)
 {
     return "Pad " + juce::String (slot / kit::samplesPerPad + 1) + (slot % kit::samplesPerPad == 0 ? " A" : " B");
@@ -143,7 +132,12 @@ DecodeResult decodeSampleFile (const juce::File& file, const std::function<bool 
     }
 
     auto stream = std::make_unique<juce::MemoryInputStream> (bytes, false);
-    std::unique_ptr<juce::AudioFormatReader> reader (formats().createReaderFor (std::move (stream)));
+    // The manager owns the format objects and is confined to this decode.
+    // Readers are independent. Avoid static lifetime outliving JUCE's leak
+    // detectors; decoding already runs off the realtime audio thread.
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (std::move (stream)));
     if (reader == nullptr)
     {
         result.error = "not a supported audio file (WAV, AIFF, FLAC, Ogg): " + file.getFileName();

@@ -756,6 +756,9 @@ void DrumsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         nextEvent = lastEvent;
         pads |= engine_.sequencerHits();
         for (int pad = 0; pad < padCount; ++pad)
+            if (const auto velocity = engine_.triggerVelocity (pad); velocity != 0)
+                hitVelocity_[static_cast<std::size_t> (pad)].store (velocity, std::memory_order_relaxed);
+        for (int pad = 0; pad < padCount; ++pad)
             padPeak[static_cast<std::size_t> (pad)] = std::max (padPeak[static_cast<std::size_t> (pad)], engine_.padPeak (pad));
 
         // Out 2..9: to the host bus, or to Main when the host disabled it.
