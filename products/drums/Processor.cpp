@@ -469,6 +469,7 @@ DrumsProcessor::~DrumsProcessor() = default;
 
 void DrumsProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
+    for (auto& velocity : hitVelocity_) velocity.store (0, std::memory_order_relaxed);
     vox::suite::SuiteProcessor::prepareToPlay (sampleRate, maximumBlockSize);
     samples_.collectAllStopped();   // the audio thread is not running here
     engine_.prepare (sampleRate);
@@ -486,8 +487,24 @@ void DrumsProcessor::prepareToPlay (double sampleRate, int maximumBlockSize)
 
 void DrumsProcessor::releaseResources()
 {
+    for (auto& velocity : hitVelocity_) velocity.store (0, std::memory_order_relaxed);
     engine_.reset();
     fx_.reset();
+}
+
+DrumsProcessor::HitVelocitySnapshot DrumsProcessor::snapshotHitVelocities() const noexcept
+{
+    HitVelocitySnapshot snapshot {};
+    for (std::size_t i = 0; i < snapshot.size(); ++i) snapshot[i] = hitVelocity_[i].load (std::memory_order_relaxed);
+    return snapshot;
+}
+void DrumsProcessor::discardHitVelocities (const HitVelocitySnapshot& snapshot) noexcept
+{
+    for (std::size_t i = 0; i < snapshot.size(); ++i)
+    {
+        auto expected = snapshot[i];
+        if (expected != 0) hitVelocity_[i].compare_exchange_strong (expected, 0, std::memory_order_relaxed);
+    }
 }
 
 // Main stereo, then Out 2..9: each stereo or disabled, nothing else.
@@ -757,7 +774,12 @@ void DrumsProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         pads |= engine_.sequencerHits();
         for (int pad = 0; pad < padCount; ++pad)
             if (const auto velocity = engine_.triggerVelocity (pad); velocity != 0)
-                hitVelocity_[static_cast<std::size_t> (pad)].store (velocity, std::memory_order_relaxed);
+            {
+                // A sequence tag distinguishes a newly arriving equal-velocity
+                // hit from an old snapshot during editor/project handoff.
+                hitVelocitySequence_ += 128u;
+                hitVelocity_[static_cast<std::size_t> (pad)].store (hitVelocitySequence_ | velocity, std::memory_order_relaxed);
+            }
         for (int pad = 0; pad < padCount; ++pad)
             padPeak[static_cast<std::size_t> (pad)] = std::max (padPeak[static_cast<std::size_t> (pad)], engine_.padPeak (pad));
 
@@ -1140,6 +1162,7 @@ DrumsProcessor::ProductRestore DrumsProcessor::readProductState (const preset::S
         for (auto& s : restore.sections) if (s.tag == layoutSectionTag) s = *prospective.find (layoutSectionTag);
     restore.apply = [this, shared, held, sampleRestore, kitRestore, patternRestore, alternateRestore, songRestore, generatorRestore,
                      layoutRestore, rolesRestore] {
+        const auto oldHits = snapshotHitVelocities();
         restoringMusic_.store (true, std::memory_order_release);
         setGenerator (*generatorRestore);
         storeRoles (*rolesRestore);
@@ -1165,6 +1188,7 @@ DrumsProcessor::ProductRestore DrumsProcessor::readProductState (const preset::S
             layoutGeneration_.fetch_add (1, std::memory_order_release);
         }
         layoutChanges_.sendChangeMessage();
+        discardHitVelocities (oldHits);
     };
     restore.settle = [this, shared, held] {
         for (std::size_t i = 0; i < shared->size(); ++i)

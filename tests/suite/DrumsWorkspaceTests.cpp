@@ -94,10 +94,34 @@ void testVelocityTelemetry()
     check (p->audition (0, 111), "velocity fixture queues audition");
     block (*p);
     check (p->takeHitVelocity (0) == 111, "audition velocity reaches telemetry unchanged");
+    check (p->audition (0, 62), "old hit queues"); block (*p);
+    const auto oldHits = p->snapshotHitVelocities();
+    check (p->audition (0, 62), "same-velocity new hit queues"); block (*p);
+    p->discardHitVelocities (oldHits);
+    check (p->takeHitVelocity (0) == 62, "discarding an old snapshot preserves a newer equal-velocity hit");
+    check (p->audition (0, 77), "pre-restore hit queues"); block (*p);
+    juce::MemoryBlock state; p->getStateInformation (state);
+    p->setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    check (p->takeHitVelocity (0) == 0, "project restore discards old hit telemetry");
+    { auto firstEditor = std::make_unique<vox::drums::DrumsWorkspace> (*p); }
+    check (p->audition (0, 84), "pre-reopen hit queues"); block (*p);
+    {
+        auto editor = std::make_unique<vox::drums::DrumsWorkspace> (*p);
+        check (editor->telemetry().velocities[0] == 0, "fresh editor does not flash for a historical hit");
+        check (p->audition (0, 85), "new editor hit queues"); block (*p); editor->pollForTesting();
+        check (editor->telemetry().velocities[0] == 85, "fresh editor receives a subsequent real hit");
+    }
     p->state().getParameter ("drm.p01.mute")->setValueNotifyingHost (1.0f);
     check (p->audition (0, 99), "muted audition queues");
     block (*p);
     check (p->takeHitVelocity (0) == 0, "muted pad does not publish a fabricated trigger");
+    p->releaseResources();
+    p->state().getParameter ("drm.p01.mute")->setValueNotifyingHost (0.0f);
+    p->prepareToPlay (48000, 128);
+    check (p->audition (0, 72), "pre-stop hit queues"); block (*p);
+    p->releaseResources();
+    p->prepareToPlay (48000, 128);
+    check (p->takeHitVelocity (0) == 0, "stop and reprepare clear old velocity telemetry");
     p->releaseResources();
 }
 

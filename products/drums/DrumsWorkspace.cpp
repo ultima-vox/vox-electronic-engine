@@ -1136,6 +1136,8 @@ struct DrumsWorkspace::Impl {
 
 DrumsWorkspace::DrumsWorkspace (DrumsProcessor& p) : impl_ (std::make_unique<Impl> (*this, p))
 {
+    const auto previousHits = p.snapshotHitVelocities();
+    p.discardHitVelocities (previousHits);
     p.layoutChanges().addChangeListener (this);
     readLayout();
     timerCallback(); startTimerHz (30);
