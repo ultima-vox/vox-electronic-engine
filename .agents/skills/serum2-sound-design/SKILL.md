@@ -29,3 +29,6 @@ Use when user asks to make or edit sound/preset, psychedelic FX, synthesis, samp
 - Check loop alignment, tail cutoff, mono compatibility and tonal masking with expected kick/bass.
 - Write `sound-design-handoff.md`: source names, paths, key, BPM, MIDI, preset format, plugin + version/license, chain/order, macros, render specs, measured results, missing dependencies and next-step notes.
 - Owner evaluates musical taste. Agent only reports heard perception if a real authorized listening tool exists; never substitute FFT for listening.
+
+## Owner's preferred FX suite
+The owner reports all Polyverse plugins installed. Load `../polyverse-sound-design/SKILL.md` for Filterverse, Supermodal, I Wish, Manipulator, Gatekeeper, Comet, Wider and Filtron. Verify local inventory; prefer these tools before suggesting purchases.
