@@ -31,3 +31,6 @@ Three **independent** skills: `serum2-sound-design`, `cubase15-mixing`, `cubase1
 - Cubase spectrum analysis: https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/audio_functions/audio_functions_spectrum_analyzer_t.html
 - Cubase Loudness Meter: https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/loudness/loudness_meter_r.html
 - Cubase Audio Mixdown: https://www.steinberg.help/r/cubase-pro/15.0/en/cubase_nuendo/topics/export_audio_mixdown/export_audio_mixdown_to_audio_files_mixing_down_t.html
+
+## Vox Sound Design Handbook
+See [Handbook](handbook/README.md) for learning exercises, recipe registry and evidence levels. Use it for sound design and future Vox instruments; do not treat proposed recipes as tested presets.
