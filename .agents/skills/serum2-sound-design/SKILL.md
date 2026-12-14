@@ -35,3 +35,6 @@ The owner reports all Polyverse plugins installed. Load `../polyverse-sound-desi
 
 ## Infiltrator 2
 When available, load `../infiltrator2-sound-design/SKILL.md` for sequenced glitches, spectral FX, time manipulation and cross-plugin chains. Verify license and version; do not assume installed.
+
+## Independent plugin selection (mandatory)
+Every VST is an independently selectable sound-design tool. Start with the minimum sufficient plugin set; a single instrument or effect is a valid complete design. Audio effects require a suitable input source, which may be an existing sample, recording, noise or rendered audio rather than Serum. All multi-plugin recipes are optional examples, never mandatory stages. Do not instantiate additional plugins unless a specific sonic objective warrants them. Compare single-plugin alternatives before adding complexity. Save and validate standalone presets and renders where supported.
