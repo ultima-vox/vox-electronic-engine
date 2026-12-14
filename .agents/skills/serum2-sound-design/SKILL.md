@@ -32,3 +32,6 @@ Use when user asks to make or edit sound/preset, psychedelic FX, synthesis, samp
 
 ## Owner's preferred FX suite
 The owner reports all Polyverse plugins installed. Load `../polyverse-sound-design/SKILL.md` for Filterverse, Supermodal, I Wish, Manipulator, Gatekeeper, Comet, Wider and Filtron. Verify local inventory; prefer these tools before suggesting purchases.
+
+## Infiltrator 2
+When available, load `../infiltrator2-sound-design/SKILL.md` for sequenced glitches, spectral FX, time manipulation and cross-plugin chains. Verify license and version; do not assume installed.
