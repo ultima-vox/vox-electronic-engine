@@ -58,3 +58,6 @@ Use Gatekeeper CV Output on a dedicated audio track, route to Filterverse sidech
 
 ## Deliverables
 Save preset/state, MIDI trigger track, routing and dry/wet renders. Record exact observed controls, modulation depths, tempo, key, plugin versions, peak/RMS, stereo/mono checks and any unavailable metrics. Test reopen and recall; no claims of listening without actual listening capability. Follow single-GUI-owner handoff contract in ../references/handoff.md.
+
+## Independent plugin selection (mandatory)
+Every VST is an independently selectable sound-design tool. Start with the minimum sufficient plugin set; a single instrument or effect is a valid complete design. Audio effects require a suitable input source, which may be an existing sample, recording, noise or rendered audio rather than Serum. All multi-plugin recipes are optional examples, never mandatory stages. Do not instantiate additional plugins unless a specific sonic objective warrants them. Compare single-plugin alternatives before adding complexity. Save and validate standalone presets and renders where supported.
